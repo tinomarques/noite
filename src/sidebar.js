@@ -47,11 +47,20 @@ const copy = url => {
   toastTimer = setTimeout(() => setUi({ toast: null }), TIMING.toast)
 }
 
-/** Shows a native context menu at the pointer (or under `anchor`); entries are [label, handler, checked?] or '-' separators. */
+/**
+ * Shows a native context menu at the pointer (or under `anchor`). Entries are '-' separators or [label, handler, checked?,
+ * enabled?, shortcut?], where a checked of true/false makes a checkbox, an array in place of the handler makes a submenu
+ * and a shortcut is a key combo ('meta+t').
+ */
 function menu(e, entries, anchor) {
   e.preventDefault()
   e.stopPropagation()
-  const onAction = a => entries[a.id][1]()
+  const handlers = []
+  const build = list => list.map(x => x === '-' ? { separator: {} } : Array.isArray(x[1])
+    ? { item: { id: handlers.push(null) - 1, name: x[0], type: 'folder', enabled: true }, children: build(x[1]) }
+    : { item: { id: handlers.push(x[1]) - 1, name: x[0], type: x[2] == null ? 'command' : 'checkbox', checked: !!x[2], enabled: x[3] !== false, ...x[4] && { shortcut: x[4], showshortcut: true } } })
+  const children = build(entries)
+  const onAction = a => handlers[a.id]()
   const onClose = () => { vivaldi.menubarMenu.onAction.removeListener(onAction); vivaldi.menubarMenu.onClose.removeListener(onClose); ui.menu = false; S.hidden && !document.querySelector('.n-sidebar:hover') && peek(false) }
   ui.menu = true
   vivaldi.menubarMenu.onAction.addListener(onAction)
@@ -60,7 +69,7 @@ function menu(e, entries, anchor) {
   vivaldi.contextMenu.show({
     windowId: WID, documentId: -1, forceViews: false, origin: anchor ? 'topLeft' : 'pointer', icons: [],
     rect: { x: Math.round(r.x), y: Math.round(r.y + r.height), width: 0, height: 0 },
-    children: entries.map((x, id) => x === '-' ? { separator: {} } : { item: { id, name: x[0], type: x.length > 2 ? 'checkbox' : 'command', checked: !!x[2], enabled: true } }),
+    children,
   }, () => chrome.runtime.lastError && onClose())
 }
 
@@ -212,19 +221,23 @@ function itemMenu(item) {
   ]
 }
 
-/** Context menu entries for an unpinned tab. */
-const tabMenu = t => [
-  ['Copy Link', () => copy(t.url)],
-  ['Rename…', rename(t.id)],
-  ['Duplicate', () => newTab(t.url)],
-  '-',
-  ['Pin Tab', () => pin(t)],
-  ['Add to Favorites', () => pin(t, S.favorites)],
-  t.ext.tiling ? ['Remove from Split View', () => unsplit(t)] : ['Open in Split View', () => openPalette('split', t)],
-  ...S.spaces.filter(s => s.id !== t.meta.space).map(s => [`Move to ${s.name}`, () => setMeta(t.id, { space: s.id })]),
-  '-',
-  ['Archive Tab', () => close(t)],
-]
+/** Context menu entries for an unpinned tab, in Arc's order (its Share, Change Icon and Customize Page have no counterpart here). */
+const tabMenu = t => {
+  const list = today(t.meta.space), below = list.slice(list.indexOf(t) + 1)
+  return [
+    ['Copy Link', () => copy(t.url)],
+    '-',
+    ['Rename…', rename(t.id)],
+    [t.mutedInfo.muted ? 'Unmute' : 'Mute', () => chrome.tabs.update(t.id, { muted: !t.mutedInfo.muted }), null, t.audible || t.mutedInfo.muted],
+    '-',
+    t.ext.tiling ? ['Separate Tab from Split', () => unsplit(t)] : ['Open in Split View', () => openPalette('split', t)],
+    ['Duplicate', () => newTab(t.url)],
+    ['Move to', [...S.spaces.map(s => [`${s.icon ? `${s.icon} ` : ''}${s.name}`, () => setMeta(t.id, { space: s.id }), s.id === t.meta.space]), '-', ['New Space…', () => { addSpace(); setMeta(t.id, { space: S.space }) }]]],
+    '-',
+    ['Archive Tab', () => close(t)],
+    ['Archive Tabs Below', () => below.forEach(x => close(x)), null, below.length > 0],
+  ]
+}
 
 /** The space pages strip: every space side by side (only neighbours rendered), translated to the active one. */
 function Pages() {
@@ -389,6 +402,6 @@ function Footer() {
         ${s.icon ? html`<span class="n-emoji">${s.icon}</span>` : html`<i class="n-dot"/>`}
       </button>`)}
     </div>
-    <button class="n-btn" data-tip="New Space" onClick=${addSpace}>${Icon.plus}</button>
+    <button class="n-btn" onClick=${e => menu(e, [['New Space', addSpace], ['New Folder', addFolder], '-', ['New Split', () => openPalette('split', activeTab()), null, !!activeTab(), 'ctrl+shift+='], ['New Tab', () => openPalette('new'), null, true, 'meta+t']], e.currentTarget)}>${Icon.plus}</button>
   </div>`
 }

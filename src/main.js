@@ -60,10 +60,10 @@ function buttons(moving) {
 let peekTimer
 /**
  * Arc's hidden-sidebar peek: touching the window's left edge slides the sidebar in over the page at once; moving off it
- * slides it away after a short grace period (re-entering cancels), but never while the pointer is on it, one of its
- * menus is open or a row is being dragged. Pages can swallow the pointer's exit, so a transparent band beside the open
- * sidebar also notices it leaving (clicks elsewhere still reach the page). Leaving onto the native window buttons, which
- * sit outside the page, keeps it open.
+ * slides it away after a short grace period (re-entering cancels), or at once when the pointer is well past its edge, as
+ * in Arc. It stays while the pointer is on it, one of its menus is open or a row is being dragged. Pages swallow pointer
+ * events, so a transparent layer over the page notices the pointer leaving (clicks still close it at once). Leaving onto
+ * the native window buttons, which sit outside the page, keeps it open.
  */
 function peek(open, now) {
   clearTimeout(peekTimer)
@@ -146,7 +146,7 @@ function App() {
   const t = activeTab(), ts = t && tabSpace(t), d = ui.dialog, dsp = d && S.spaces.find(s => s.id === d.id), prompt = dsp && d.kind !== 'theme'
   return html`
     ${S.hidden && html`<div class="n-edge" onMouseEnter=${() => peek(true)} onDragEnter=${() => peek(true)}/>`}
-    ${ui.peek && html`<div class="n-catch" onMouseEnter=${() => peek(false)} onMouseDown=${() => peek(false, true)} onWheel=${() => peek(false, true)}/>`}
+    ${ui.peek && html`<div class="n-catch" onMouseEnter=${() => peek(false)} onMouseMove=${e => e.offsetX > 64 && peek(false, true)} onMouseDown=${() => peek(false, true)} onWheel=${() => peek(false, true)}/>`}
     <${Sidebar}/>
     ${ui.archive ? html`<${ArchiveView}/>` : (!t || (ts !== S.space && ts !== null)) && html`<div class="n-empty"/>`}
     <div class=${cls('n-scrim', (ui.palette || dsp || ui.exts || ui.popup) && 'catch', prompt && 'wash')} onMouseDown=${dismiss}/>

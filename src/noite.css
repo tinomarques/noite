@@ -3,8 +3,8 @@
 #browser, #browser #main, #browser .inner, #browser #webview-container, #browser #webpage-stack { background: transparent !important; }
 /* The page's left edge (--n-w) is animated once, on :root: the page card, sidebar, empty/archive cards and overlays all derive from it, so they move as one. */
 @property --n-w { syntax: '<length>'; inherits: true; initial-value: 274px; }
-:root { transition: --n-w var(--dur-snap) var(--ease-out); }
-#app { background: var(--n-bg-img), var(--n-bg); transition: background-color var(--dur-snap) var(--ease-out); }
+:root { transition: --n-w var(--dur-out) var(--ease-out); }
+#app { background: var(--n-bg-img), var(--n-bg); transition: background-color var(--dur-flow) var(--ease-flow); }
 #browser #main { padding: var(--sp-card) var(--sp-card) var(--sp-card) var(--n-w); -webkit-app-region: drag; }
 /* While a gesture drives the frame directly (swipe, resize, theme drag), nothing eases behind it. */
 :root.n-live, .n-live :is(#app, #noite .n-sidebar) { transition: none !important; }
@@ -30,8 +30,9 @@
  * - Hovered rows tint with ink at --a-hover; selected rows lift with white at --lift-active.
  * - Geometry: spacing --sp-*, radii --r1 … --r4 (+ pill), type --fs1 … --fs5, controls --btn / --btn-sm.
  * - Shadows: --sh-hair (edge), --sh-card (resting), --sh-tile (both), --sh-float (floating), --sh-panel (modal).
- * - Motion (measured on Arc footage): hovers are instant; --dur-in/out fades; --dur-snap moves (sidebar toggle, space
- *   switch, swipe snap) with a strong ease-out; --dur-flow reflows (rows closing/opening, folders, drag gaps). JS reads the same tokens.
+ * - Motion (measured on 2025–26 Arc footage): hovers are instant; --dur-in/out fades; with a strong ease-out, --dur-out
+ *   quick exits (sidebar toggle, peek dismissal), --dur-snap the peek's arrival, --dur-slide the space strip; --dur-flow
+ *   reflows (rows, folders, drag gaps) and the frame colour's cross-fade between spaces. JS reads the same tokens.
  */
 :root {
   --ink: 0, 0, 0; --a-hover: .055; --lift-active: .76;
@@ -42,7 +43,7 @@
   --sh-hair: 0 0 0 .5px rgba(var(--ink), var(--a3)); --sh-card: 0 1px 4px rgba(0, 0, 0, .1); --sh-tile: var(--sh-hair), var(--sh-card);
   --sh-float: var(--sh-hair), 0 10px 40px rgba(0, 0, 0, .25); --sh-panel: var(--sh-hair), 0 24px 70px rgba(0, 0, 0, .22), 0 6px 20px rgba(0, 0, 0, .08);
   --sys-accent: #2c62f6;
-  --dur-in: 100ms; --dur-out: 75ms; --dur-snap: 110ms; --dur-flow: 230ms;
+  --dur-in: 100ms; --dur-out: 75ms; --dur-snap: 110ms; --dur-slide: 150ms; --dur-flow: 230ms;
   --ease-out: cubic-bezier(.2, .9, .3, 1); --ease-flow: cubic-bezier(.35, 0, .25, 1);
   --a-tile: var(--a1);
 }
@@ -77,12 +78,12 @@
   .n-sidebar { position: fixed; z-index: 10; inset: 0 auto 0 0; width: var(--n-sw); display: flex; flex-direction: column; user-select: none; -webkit-app-region: drag;
     /* Layers: grain tile, then the space gradient sized and placed to the window (so it continues the frame's exactly). */
     background: var(--n-bg-img), var(--n-bg); background-size: auto, 100vw 100vh; background-position: 0 0, calc(var(--n-sw) - var(--n-w)) 0; translate: calc(var(--n-w) - var(--n-sw)) 0;
-    transition: background-color var(--dur-snap) var(--ease-out), inset var(--dur-snap) var(--ease-out), border-radius var(--dur-snap) var(--ease-out), box-shadow var(--dur-snap) var(--ease-out), content-visibility 0s allow-discrete; }
+    transition: background-color var(--dur-flow) var(--ease-flow), inset var(--dur-snap) var(--ease-out), border-radius var(--dur-snap) var(--ease-out), box-shadow var(--dur-snap) var(--ease-out), content-visibility 0s allow-discrete; }
   .n-sidebar.float { z-index: 12; inset: var(--sp-float) auto var(--sp-float) var(--sp-float); translate: none; background-position: 0 0, calc(-1 * var(--sp-float)) calc(-1 * var(--sp-float)); border-radius: var(--r4); overflow: hidden; box-shadow: var(--sh-float); -webkit-app-region: no-drag;
-    transition: transform var(--dur-snap) var(--ease-out), background-color var(--dur-snap) var(--ease-out), content-visibility 0s allow-discrete; }
+    transition: transform var(--dur-snap) var(--ease-out), background-color var(--dur-flow) var(--ease-flow), content-visibility 0s allow-discrete; }
   /* Contents stay visible until the slide ends (delays follow each mode's transition list). */
-  .n-sidebar.hidden { content-visibility: hidden; transition-delay: 0s, 0s, 0s, 0s, var(--dur-snap); }
-  .n-sidebar.float.hidden { transform: translateX(calc(-100% - 2 * var(--sp-float))); transition-delay: 0s, 0s, var(--dur-snap); }
+  .n-sidebar.hidden { content-visibility: hidden; transition-delay: 0s, 0s, 0s, 0s, var(--dur-out); }
+  .n-sidebar.float.hidden { transform: translateX(calc(-100% - 2 * var(--sp-float))); transition-duration: var(--dur-out), var(--dur-flow), 0s; transition-delay: 0s, 0s, var(--dur-out); }
   /* One drag-exempt region per section (not per row): macOS rebuilds the window's drag shape from every region after layout. */
   .n-sidebar :is(.n-head button, .n-url, .n-favs, .n-pages, .n-foot button) { -webkit-app-region: no-drag; }
   .n-resize { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize; -webkit-app-region: no-drag; }
@@ -133,7 +134,7 @@
 
   .n-pages { flex: 1; overflow: hidden; position: relative; }
   .n-strip { display: flex; height: 100%; will-change: transform; }
-  .n-strip.settle { transition: transform var(--dur-snap) var(--ease-out); }
+  .n-strip.settle { transition: transform var(--dur-slide) var(--ease-out); }
   .n-page { flex: 0 0 100%; content-visibility: auto; overflow-y: auto; padding: 6px var(--sp-inset) 0; display: flex; flex-direction: column; }
   .n-page::-webkit-scrollbar { display: none; }
   .n-fill { flex: 1; min-height: 20px; }
