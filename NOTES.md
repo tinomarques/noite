@@ -63,6 +63,9 @@ Arc stores per-space palettes in `~/Library/Application Support/Arc/StorableSide
   peek opens; dismissal ≈340 ms when the pointer lingers near the edge, ≈50–85 ms when it shoots far past; ⌘S toggle
   ≈67–83 ms; space switch by click ≈200–267 ms (strip slides ≈130–170 ms, theme cross-fades throughout).
 
+- Command bar actions: The Browser Company's own list is at browserinc.notion.site ("Command Bar (⌘ T) Actions");
+  the help centre's shortcut pages are gone (404) since Arc's sunset.
+
 ## Backlog
 
 - Tab drag and drop: rework the heuristics and feel from scratch. It currently reads as buggy, unpredictable and jumpy:

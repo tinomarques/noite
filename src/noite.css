@@ -220,7 +220,7 @@
   .n-pal-rows { margin: 0 var(--sp-inset); padding: var(--sp-inset) 0; border-top: .5px solid rgba(var(--ink), var(--a1)); }
   .n-pal-row { height: 45px; margin-bottom: 5px; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 14px; border-radius: var(--r3); font-size: var(--fs3); }
   .n-pal-row:last-child { margin-bottom: 0; }
-  .n-pal-icon { width: var(--icon); display: flex; justify-content: center; color: rgba(var(--ink), var(--a8)); }
+  .n-pal-icon { width: var(--icon); display: flex; justify-content: center; color: rgba(var(--ink), var(--a8)); img { width: var(--icon); height: var(--icon); } }
   .n-pal-icon:is(.tile, .n-pal-row.sel *) { width: var(--btn-sm); height: var(--btn-sm); margin: 0 -4px; align-items: center; border-radius: var(--r2); font-size: var(--fs3); }
   :is(.n-pal-icon.tile, .n-pal-row > .n-keys kbd) { background: color-mix(in srgb, var(--n-accent) 14%, transparent); color: var(--n-accent); }
   .n-pal-row > .n-keys kbd { height: var(--btn-sm); padding: 0 7px; font-size: var(--fs1); }

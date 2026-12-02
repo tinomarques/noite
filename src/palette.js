@@ -3,24 +3,54 @@ const openPalette = (mode, arg, side) => setUi({ palette: { mode, arg, side } })
 /** Opens a space dialog ('theme', 'rename' or 'icon') for space `sp`. */
 const dialog = (kind, sp) => setUi({ dialog: { kind, id: sp.id } })
 
-/** Command bar actions: { title, run, keys, icon }. */
+/**
+ * Command bar actions, named as in The Browser Company's own list of Arc's command bar actions (its leading order as in
+ * Arc's Actions view): { title, run, keys, icon }. Actions for Arc features this browser lacks (Little Arc, Notes,
+ * Easels, Captures, Boosts) are left out.
+ */
 const commands = () => {
-  const t = activeTab()
+  const t = activeTab(), sp = space(), item = t && S.items[t.meta.item], panes = t?.ext.tiling ? tabs.filter(x => x.ext.tiling?.id === t.ext.tiling.id) : []
+  const resetSpace = l => l.forEach(k => S.items[k].children ? resetSpace(S.items[k].children) : (x => x && x.url !== S.items[k].url && chrome.tabs.update(x.id, { url: S.items[k].url }))(liveTab(k)))
+  const zoom = f => chrome.tabs.getZoom(t.id).then(z => chrome.tabs.setZoom(t.id, f && z * f))
   return [
     ...(t ? [
-      ['Close Tab', () => close(t), '⌘ W', Icon.library],
-      t.meta.item ? ['Unpin Tab', () => unpin(t.meta.item), '⌘ D', Icon.pin] : ['Pin Tab', () => pin(t), '⌘ D', Icon.pin],
-      ['Favorite Tab', () => t.meta.item ? move(t.meta.item, S.favorites, S.favorites.length) : pin(t, S.favorites), null, Icon.star],
-      ['Copy URL', () => copy(t.url), '⇧ ⌘ C', Icon.link],
-      t.ext.tiling ? ['Remove Split View', () => unsplit(t), '⌃ ⇧ -', Icon.split] : ['Add Split View', () => openPalette('split', t), '⌃ ⇧ =', Icon.split],
-      ['Duplicate Tab', () => newTab(t.url), null, Icon.plus],
+      item ? ['Close Tab', () => close(t), '⌘ W', Icon.close] : ['Archive Tab', () => close(t), '⌘ W', Icon.library],
+      ['Favorite Tab', () => item ? move(t.meta.item, S.favorites, S.favorites.length) : pin(t, S.favorites), null, Icon.star],
+      item ? ['Unpin Tab', () => unpin(t.meta.item), '⌘ D', Icon.pin] : [`Pin to ${sp.name}`, () => pin(t), '⌘ D', Icon.pin],
     ] : []),
     [S.hidden ? 'Show Sidebar' : 'Hide Sidebar', toggleSidebar, '⌘ S', Icon.toggle],
-    ['New Space', addSpace, null, Icon.plus],
-    ['Edit Theme Color', () => dialog('theme', space()), null, Icon.sparkle],
-    ['Rename Space', () => dialog('rename', space()), null, Icon.sparkle],
-    ['Open Archived Tabs', () => setUi({ archive: true }), null, Icon.library],
-    ...S.spaces.map((s, i) => [`Switch to ${s.name}`, () => setSpace(s.id), i < 9 ? `⌃ ${i + 1}` : null, s.icon || Icon.globe]),
+    ...(t ? [
+      ['Copy Current URL', () => copy(t.url), '⇧ ⌘ C', Icon.link],
+      t.ext.tiling ? ['Remove Split View', () => unsplit(t), '⌃ ⇧ -', Icon.split] : ['Add Split View', () => openPalette('split', t), '⌃ ⇧ =', Icon.split],
+      ...(t.ext.tiling ? [['Expand Current Split', () => panes.forEach(x => setExt(x.id, e => e.tiling = null)), null, Icon.split]] : []),
+      ['Duplicate Current Tab', () => newTab(t.url), null, Icon.plus],
+      ['Rename Current Tab...', rename(t.meta.item ?? t.id), null, Icon.sparkle],
+      ...(item && t.url !== item.url ? [['Reset Tab', () => chrome.tabs.update(t.id, { url: item.url }), null, Icon.restore], ['Replace Pin with Current Page', () => { item.url = t.url; save() }, null, Icon.pin]] : []),
+      ...(item ? [] : S.pinned[S.space].filter(k => S.items[k].children).map(k => [`Pin to ${sp.name} / ${S.items[k].title}`, () => pin(t, S.items[k].children), null, Icon.pin])),
+      ['Reload Page', () => chrome.tabs.reload(t.id), '⌘ R', Icon.reload],
+      ['Go Back in History', () => chrome.tabs.goBack(t.id), '⌘ [', Icon.back],
+      ['Go Forward in History', () => chrome.tabs.goForward(t.id), '⌘ ]', Icon.forward],
+      ['Zoom In', () => zoom(1.1), '⌘ +', Icon.plus],
+      ['Zoom Out', () => zoom(1 / 1.1), '⌘ -', Icon.minus],
+      ['Zoom to Actual Size', () => zoom(0), '⌘ 0', Icon.search],
+    ] : []),
+    ['Clear Today', () => clearToday(S.space), '⇧ ⌘ K', Icon.library],
+    ['Reopen Last Closed Tab', () => chrome.sessions.restore(), '⇧ ⌘ T', Icon.restore],
+    ['New Folder...', () => addFolder(), '⌥ ⌘ N', Icon.plus],
+    ['New Space…', addSpace, null, Icon.plus],
+    ['Select Next Space', () => stepSpace(1), '⌥ ⌘ →', Icon.forward],
+    ['Select Previous Space', () => stepSpace(-1), '⌥ ⌘ ←', Icon.back],
+    ...S.spaces.map((s, i) => [`Focus On ${s.name}`, () => setSpace(s.id), i < 9 ? `⌃ ${i + 1}` : null, s.icon || Icon.globe]),
+    ['Reset Space', () => resetSpace(S.pinned[S.space]), null, Icon.restore],
+    ['View Archive', () => setUi({ archive: true }), null, Icon.library],
+    isDark(sp) ? ['Switch to Light Mode', () => { sp.mode = 'light'; save() }, null, Icon.sun] : ['Switch to Dark Mode', () => { sp.mode = 'dark'; save() }, null, Icon.moon],
+    ['New Window', () => chrome.windows.create({}), '⌘ N', Icon.plus],
+    ['New Incognito Window', () => chrome.windows.create({ incognito: true }), '⇧ ⌘ N', Icon.plus],
+    ['Minimize Window', () => chrome.windows.update(WID, { state: 'minimized' }), '⌘ M', Icon.minus],
+    ['Close Window', () => chrome.windows.remove(WID), '⇧ ⌘ W', Icon.close],
+    ...exts().filter(a => a.enabled).map(a => [a.name, () => runExt(a.id, document.querySelector('[data-tip="Extensions"]')?.getBoundingClientRect() ?? new DOMRect(innerWidth / 2, 40, 0, 0)), null, html`<img src=${a.badgeIcon}/>`]),
+    ['Add Extension…', () => newTab('https://chromewebstore.google.com/'), null, Icon.puzzle],
+    ['Manage Extensions…', () => newTab('chrome://extensions'), null, Icon.puzzle],
   ].map(([title, run, keys, icon]) => ({ title, run, keys, icon, cmd: true }))
 }
 
