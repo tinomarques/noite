@@ -154,6 +154,7 @@ function App() {
     <${Sidebar}/>
     ${ui.peek && html`<div class="n-resize n-resize-peek" onMouseEnter=${() => peek(true)} onPointerDown=${resize}/>`}
     <${PaneHeads}/>
+    ${drag.split?.rect && html`<div class="n-split-drop" style=${drag.split.rect}/>`}
     ${ui.archive ? html`<${ArchiveView}/>` : (!t || (ts !== S.space && ts !== null)) && html`<div class="n-empty"/>`}
     <div class=${cls('n-scrim', (ui.palette || dsp || ui.exts || ui.popup) && 'catch', prompt && 'wash')} onMouseDown=${e => { setUi({ palette: null, dialog: null, exts: null, popup: null }); S.hidden && e.clientX > document.querySelector('.n-sidebar').getBoundingClientRect().right && peek(false) }}/>
     ${ui.palette && html`<${Palette} key=${ui.palette.mode} ...${ui.palette}/>`}

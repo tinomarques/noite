@@ -80,8 +80,8 @@ function Favicon({ src }) {
   return src && !broken ? html`<img class="n-favicon" src=${src} onError=${() => setBroken(true)}/>` : html`<span class="n-favicon">${Icon.globe}</span>`
 }
 
-/** The drag in flight: the dragged key and its landing slot, `index` within `list` counted without the dragged entry (`into` names a folder being dropped onto, `space` a space icon). */
-const drag = { key: null, list: null, index: 0, into: null, space: null }
+/** The drag in flight: the dragged key and its landing slot, `index` within `list` counted without the dragged entry (`into` names a folder being dropped onto, `space` a space icon, `split` a tab to split with: { key, side, rect } — `rect` set for a page half, unset for a sidebar row). */
+const drag = { key: null, list: null, index: 0, into: null, space: null, split: null }
 
 /** Starts Arc's drag on a sidebar entry (not from its buttons or rename field); see press. */
 const draggable = key => ({ onPointerDown: e => e.button === 0 && !e.target.closest('button, input') && press(e, key) })
@@ -92,8 +92,9 @@ const draggable = key => ({ onPointerDown: e => e.button === 0 && !e.target.clos
  * gap where it would land; the middle of a folder row fills the folder with the accent and opens a gap under it. Landing
  * slots come from a snapshot of the other entries' resting layout (reflow transforms undone), taken once the slot has
  * closed, so the moving gap never feeds back into the target. Holding near the list's top or bottom scrolls it; holding
- * over a space icon switches to that space (dropping there moves the entry to it). Escape or letting go outside the
- * sidebar puts it back; a drop glides from the ghost into its slot.
+ * over a space icon switches to that space (dropping there moves the entry to it). A tab (or pinned page) splits, as in
+ * Arc, when dropped on the middle of another tab's row or on a page, where it previews the half of the pane it would take.
+ * Escape or letting go elsewhere puts it back; a drop glides from the ghost into its slot.
  */
 function press(e, key) {
   const el = e.currentTarget, side = el.closest('.n-sidebar'), x0 = e.clientX, y0 = e.clientY, r = el.getBoundingClientRect(), folder = S.items[key]?.children
@@ -106,17 +107,23 @@ function press(e, key) {
     let t = home
     const sp = snap?.spaces.find(w => x >= w.left && x <= w.right && py >= w.top && py <= w.bottom)
     if (sp?.id !== dwell?.id) clearTimeout(dwell?.timer), dwell = sp && sp.id !== S.space && { id: sp.id, timer: setTimeout(() => { snap = null; setSpace(sp.id); setTimeout(measure, 300) }, 500) }
+    const pane = snap && !folder && x > snap.side.right + 24 && [...document.querySelectorAll('.webpageview.visible')].find(v => { const b = v.getBoundingClientRect(); return x >= b.left && x <= b.right && py >= b.top && py <= b.bottom && +v.dataset.id !== (typeof key === 'number' ? key : liveTab(key)?.id) })
     if (sp) t = { list: null, index: 0, space: sp.id }
+    else if (pane) {
+      const b = pane.getBoundingClientRect(), side = x < b.left + b.width / 2 ? 'left' : 'right'
+      t = drag.split?.key === +pane.dataset.id && drag.split.side === side ? drag : { list: null, index: 0, split: { key: +pane.dataset.id, side, rect: { left: side === 'left' ? b.left : b.left + b.width / 2, top: b.top, width: b.width / 2, height: b.height } } }
+    }
     else if (snap && x > snap.side.left - 24 && x < snap.side.right + 24) {
-      const f = snap.rows.find(w => w.folder && y > w.top + (w.bottom - w.top) / 4 && y < w.bottom - (w.bottom - w.top) / 4)
+      const f = snap.rows.find(w => (w.folder || !folder) && y > w.top + (w.bottom - w.top) / 4 && y < w.bottom - (w.bottom - w.top) / 4)
       const pinned = y < snap.divider, rows = snap.rows.filter(w => (w.list === 'today') !== pinned), i = rows.filter(w => (w.top + w.bottom) / 2 < y).length
       t = snap.favs && py < snap.favs.bottom + 4 ? !folder && { list: S.favorites, index: (k => k < 0 ? snap.tiles.length : k)(snap.tiles.findIndex(w => py < w.top || (py <= w.bottom && x < (w.left + w.right) / 2))) }
-        : f ? { list: f.folder.children, index: 0, into: f.folder.id }
+        : f?.folder ? { list: f.folder.children, index: 0, into: f.folder.id }
+        : f ? (drag.split?.key === f.key ? drag : { list: null, index: 0, split: { key: f.key, side: 'right' } })
         : !pinned ? !folder && { list: 'today', index: i }
         : rows[i] ? { list: rows[i].list, index: rows[i].index } : { list: S.pinned[S.space], index: S.pinned[S.space].filter(k => k !== key).length }
       t ||= home
     }
-    if (drag.list !== t.list || drag.index !== t.index || drag.into !== t.into || drag.space !== t.space) Object.assign(drag, { into: null, space: null }, t), emit()
+    if (drag.list !== t.list || drag.index !== t.index || drag.into !== t.into || drag.space !== t.space || drag.split !== t.split) Object.assign(drag, { into: null, space: null, split: null }, t), emit()
   }
   // 2. Read the other entries' resting layout once the dragged slot has closed.
   const measure = () => {
@@ -129,11 +136,11 @@ function press(e, key) {
     }
     const walk = list => list.filter(k => k !== key).forEach((k, index) => {
       const item = S.items[k], row = page.querySelector(`[data-key="${k}"]`)
-      if (row) rows.push({ list, index, folder: item.children && item, ...at(item.children ? row.firstElementChild : row) })
+      if (row) rows.push({ key: k, list, index, folder: item.children && item, ...at(item.children ? row.firstElementChild : row) })
       if (item.children && item.open) walk(item.children)
     })
     walk(S.pinned[S.space])
-    today(S.space).filter(t => t.id !== key).forEach((t, index) => { const row = page.querySelector(`[data-key="${t.id}"]`); row && rows.push({ list: 'today', index, ...at(row) }) })
+    today(S.space).filter(t => t.id !== key).forEach((t, index) => { const row = page.querySelector(`[data-key="${t.id}"]`); row && rows.push({ key: t.id, list: 'today', index, ...at(row) }) })
     snap = { side: side.getBoundingClientRect(), page, scroll: page.scrollTop, rows, divider: (d.top + d.bottom) / 2, favs: favs && at(favs),
       tiles: S.favorites.filter(k => k !== key).map((k, index) => ({ index, ...at(favs.querySelector(`[data-key="${k}"]`)) })),
       spaces: [...side.querySelectorAll('.n-space')].map((b, i) => ({ id: S.spaces[i].id, ...b.getBoundingClientRect().toJSON() })) }
@@ -166,14 +173,15 @@ function press(e, key) {
     cancelAnimationFrame(scroller)
     clearTimeout(dwell?.timer)
     if (!ghost) return
-    const { list, index, space } = commit ? drag : {}, g = ghost.getBoundingClientRect(), g0 = ghost
-    if (space) typeof key === 'number' ? setMeta(key, { space }) : (parentOf(key).splice(parentOf(key).indexOf(key), 1), S.pinned[space].push(key), save())
+    const { list, index, space, split } = commit ? drag : {}, g = ghost.getBoundingClientRect(), g0 = ghost
+    if (split) Promise.all([split.key, key].map(k => liveTab(k) ? liveTab(k) : create(S.items[k].url, { item: k }))).then(([a, n]) => addSplit(a, n, split.side))
+    else if (space) typeof key === 'number' ? setMeta(key, { space }) : (parentOf(key).splice(parentOf(key).indexOf(key), 1), S.pinned[space].push(key), save())
     else if (list && (list !== origin.list || index !== origin.index || S.space !== origin.space0)) move(key, list, index)
-    Object.assign(drag, { key: null, list: null, into: null, space: null })
+    Object.assign(drag, { key: null, list: null, into: null, space: null, split: null })
     emit()
     requestAnimationFrame(() => {
       const to = [...document.querySelectorAll(`#noite [data-key="${key}"]:not(.n-ghost)`)].find(x => x.offsetParent)
-      if (!to) return g0.animate([{ opacity: 1 }, { opacity: 0 }], flow()).onfinish = () => g0.remove()
+      if (!to || split) return g0.animate([{ opacity: 1 }, { opacity: 0 }], flow()).onfinish = () => g0.remove()
       const t = to.getBoundingClientRect()
       to.animate([{ transform: `translate(${g.left - t.left}px, ${g.top - t.top}px)` }, { transform: 'none' }], flow())
       g0.remove()
@@ -431,7 +439,7 @@ function FolderRow({ item, list, index }) {
 /** A pinned tab row; a tab navigated away from its pinned URL shows "/" and offers going back. */
 function ItemRow({ item, list, index }) {
   const t = liveTab(item.id), moved = t && t.url !== item.url
-  return html`<div data-key=${item.id} class=${cls('n-row', t?.active && 'active', !t && 'unloaded', drag.key === item.id && 'dragging')}
+  return html`<div data-key=${item.id} class=${cls('n-row', t?.active && 'active', !t && 'unloaded', drag.key === item.id && 'dragging', drag.split?.key === item.id && !drag.split.rect && 'split-into')}
       data-tip=${ui.renaming === item.id ? null : t?.title ?? item.title} data-sub="Double-click to rename"
       onClick=${() => openItem(item)} onAuxClick=${e => e.button === 1 && t && close(t)} onDblClick=${rename(item.id)}
       onContextMenu=${e => menu(e, itemMenu(item))} ...${draggable(item.id)}>
@@ -447,7 +455,7 @@ function ItemRow({ item, list, index }) {
 /** An unpinned tab row. */
 function TabRow({ id, index }) {
   const t = liveTab(id)
-  return html`<div data-key=${id} class=${cls('n-row', t.active && 'active', drag.key === id && 'dragging')} data-tip=${ui.renaming === id ? null : t.title} data-sub="Double-click to rename"
+  return html`<div data-key=${id} class=${cls('n-row', t.active && 'active', drag.key === id && 'dragging', drag.split?.key === id && !drag.split.rect && 'split-into')} data-tip=${ui.renaming === id ? null : t.title} data-sub="Double-click to rename"
       onClick=${() => activate(t)} onAuxClick=${e => e.button === 1 && close(t)} onDblClick=${rename(id)}
       onContextMenu=${e => menu(e, tabMenu(t))} ...${draggable(id)}>
     <span class="n-icon"><${Favicon} src=${t.favIconUrl}/></span>

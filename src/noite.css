@@ -169,8 +169,9 @@
   /* Children slide out from under the folder row (revealed by its clip edge), closing the same way. */
   .n-children { padding-left: var(--icon); overflow: clip; interpolate-size: allow-keywords; transition: height var(--dur-flow) var(--ease-flow), content-visibility var(--dur-flow) allow-discrete; }
   .n-folder:not(.open) > .n-children { height: 0; content-visibility: hidden; }
-  /* Dropping onto a folder fills its row edge to edge with the dark accent (an inverted surface) and opens a gap under it. */
-  .n-folder.drop-into > .n-row { --ink: 255, 255, 255; margin-inline: calc(-1 * var(--sp-inset)); padding-left: calc(10px + var(--sp-inset)); border-radius: 0; background: color-mix(in oklab, var(--n-accent) 60%, #000); color: #fff; }
+  /* Dropping onto a folder (or onto a tab, to split with it) fills its row edge to edge with the dark accent (an inverted
+     surface); a folder also opens a gap under it. */
+  :is(.n-folder.drop-into > .n-row, .n-row.split-into) { --ink: 255, 255, 255; margin-inline: calc(-1 * var(--sp-inset)); padding-left: calc(10px + var(--sp-inset)); border-radius: 0; background: color-mix(in oklab, var(--n-accent) 60%, #000); color: #fff; }
   .n-folder.drop-into:not(.open) { padding-bottom: 41px; }
 
   .n-divider { height: 16px; margin-bottom: 1px; display: flex; align-items: center; padding: 0 var(--sp-card); position: relative; flex: none; }
@@ -267,6 +268,9 @@
   .n-pane-host { position: absolute; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: var(--sp-inset); font-size: var(--fs3); color: rgba(var(--ink), var(--a9)); white-space: nowrap; }
   .n-pane-end { margin-left: auto; display: flex; gap: 6px; }
   .n-pane-close { margin-left: -4px; }
+
+  /* Dragging a tab over a page previews the half it would split into. */
+  .n-split-drop { position: fixed; z-index: 40; pointer-events: none; border-radius: var(--r2); background: color-mix(in srgb, var(--n-accent) 22%, transparent); box-shadow: inset 0 0 0 2px var(--n-accent); }
 
   /* Theme editor */
   /* Extensions popover (Arc's site-controls popover, given over to extensions): pointing up at its button, a grid of tiles with pin badges. */
