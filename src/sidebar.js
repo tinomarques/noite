@@ -80,8 +80,8 @@ function Favicon({ src }) {
   return src && !broken ? html`<img class="n-favicon" src=${src} onError=${() => setBroken(true)}/>` : html`<span class="n-favicon">${Icon.globe}</span>`
 }
 
-/** The drag in flight: the dragged key and its landing slot, `index` within `list` counted without the dragged entry (`into` names a folder being dropped onto). */
-const drag = { key: null, list: null, index: 0, into: null }
+/** The drag in flight: the dragged key and its landing slot, `index` within `list` counted without the dragged entry (`into` names a folder being dropped onto, `space` a space icon). */
+const drag = { key: null, list: null, index: 0, into: null, space: null }
 
 /** Starts Arc's drag on a sidebar entry (not from its buttons or rename field); see press. */
 const draggable = key => ({ onPointerDown: e => e.button === 0 && !e.target.closest('button, input') && press(e, key) })
@@ -91,27 +91,32 @@ const draggable = key => ({ onPointerDown: e => e.button === 0 && !e.target.clos
  * goes translucent like a macOS drag image) that follows the pointer 1:1. Its slot closes and its invisible self holds a
  * gap where it would land; the middle of a folder row fills the folder with the accent and opens a gap under it. Landing
  * slots come from a snapshot of the other entries' resting layout (reflow transforms undone), taken once the slot has
- * closed, so the moving gap never feeds back into the target. Holding near the list's top or bottom scrolls it. Escape or
- * letting go outside the sidebar puts it back; a drop glides from the ghost into its slot.
+ * closed, so the moving gap never feeds back into the target. Holding near the list's top or bottom scrolls it; holding
+ * over a space icon switches to that space (dropping there moves the entry to it). Escape or letting go outside the
+ * sidebar puts it back; a drop glides from the ghost into its slot.
  */
 function press(e, key) {
   const el = e.currentTarget, side = el.closest('.n-sidebar'), x0 = e.clientX, y0 = e.clientY, r = el.getBoundingClientRect(), folder = S.items[key]?.children
-  let ghost, snap, origin, last, scroller
+  let ghost, snap, origin, last, scroller, dwell
   // 1. Pick the landing slot for the pointer: favourites by tile, a folder row's middle half into it, else between rows by
   //    their centres (pinned above the divider, today below); folders only land in the pinned tree, outside puts it back.
   const aim = m => {
     const x = m.clientX, py = m.clientY, y = r.top + r.height / 2 + py - y0 + (snap ? snap.page.scrollTop - snap.scroll : 0)
-    let t = origin
-    if (snap && x > snap.side.left - 24 && x < snap.side.right + 24) {
+    const home = S.space === origin.space0 ? origin : { list: null, index: 0 }
+    let t = home
+    const sp = snap?.spaces.find(w => x >= w.left && x <= w.right && py >= w.top && py <= w.bottom)
+    if (sp?.id !== dwell?.id) clearTimeout(dwell?.timer), dwell = sp && sp.id !== S.space && { id: sp.id, timer: setTimeout(() => { snap = null; setSpace(sp.id); setTimeout(measure, 300) }, 500) }
+    if (sp) t = { list: null, index: 0, space: sp.id }
+    else if (snap && x > snap.side.left - 24 && x < snap.side.right + 24) {
       const f = snap.rows.find(w => w.folder && y > w.top + (w.bottom - w.top) / 4 && y < w.bottom - (w.bottom - w.top) / 4)
       const pinned = y < snap.divider, rows = snap.rows.filter(w => (w.list === 'today') !== pinned), i = rows.filter(w => (w.top + w.bottom) / 2 < y).length
       t = snap.favs && py < snap.favs.bottom + 4 ? !folder && { list: S.favorites, index: (k => k < 0 ? snap.tiles.length : k)(snap.tiles.findIndex(w => py < w.top || (py <= w.bottom && x < (w.left + w.right) / 2))) }
         : f ? { list: f.folder.children, index: 0, into: f.folder.id }
         : !pinned ? !folder && { list: 'today', index: i }
         : rows[i] ? { list: rows[i].list, index: rows[i].index } : { list: S.pinned[S.space], index: S.pinned[S.space].filter(k => k !== key).length }
-      t ||= origin
+      t ||= home
     }
-    if (drag.list !== t.list || drag.index !== t.index || drag.into !== t.into) Object.assign(drag, { into: null }, t), emit()
+    if (drag.list !== t.list || drag.index !== t.index || drag.into !== t.into || drag.space !== t.space) Object.assign(drag, { into: null, space: null }, t), emit()
   }
   // 2. Read the other entries' resting layout once the dragged slot has closed.
   const measure = () => {
@@ -130,7 +135,8 @@ function press(e, key) {
     walk(S.pinned[S.space])
     today(S.space).filter(t => t.id !== key).forEach((t, index) => { const row = page.querySelector(`[data-key="${t.id}"]`); row && rows.push({ list: 'today', index, ...at(row) }) })
     snap = { side: side.getBoundingClientRect(), page, scroll: page.scrollTop, rows, divider: (d.top + d.bottom) / 2, favs: favs && at(favs),
-      tiles: S.favorites.filter(k => k !== key).map((k, index) => ({ index, ...at(favs.querySelector(`[data-key="${k}"]`)) })) }
+      tiles: S.favorites.filter(k => k !== key).map((k, index) => ({ index, ...at(favs.querySelector(`[data-key="${k}"]`)) })),
+      spaces: [...side.querySelectorAll('.n-space')].map((b, i) => ({ id: S.spaces[i].id, ...b.getBoundingClientRect().toJSON() })) }
   }
   // 3. While the pointer rests near the list's top or bottom edge, scroll it a step per frame.
   const edge = () => {
@@ -146,7 +152,7 @@ function press(e, key) {
       ghost = document.getElementById('noite').appendChild(el.cloneNode(true))
       ghost.classList.add('n-ghost')
       Object.assign(ghost.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` })
-      origin = typeof key === 'number' ? { list: 'today', index: today(S.space).findIndex(t => t.id === key) } : { list: parentOf(key), index: parentOf(key).indexOf(key) }
+      origin = { space0: S.space, ...typeof key === 'number' ? { list: 'today', index: today(S.space).findIndex(t => t.id === key) } : { list: parentOf(key), index: parentOf(key).indexOf(key) } }
       Object.assign(drag, { key, into: null }, origin)
       emit()
       requestAnimationFrame(() => requestAnimationFrame(measure))
@@ -158,10 +164,12 @@ function press(e, key) {
   const end = commit => () => {
     for (const [type, f] of listeners) document.removeEventListener(type, f)
     cancelAnimationFrame(scroller)
+    clearTimeout(dwell?.timer)
     if (!ghost) return
-    const { list, index } = commit ? drag : origin, g = ghost.getBoundingClientRect(), g0 = ghost
-    if (list !== origin.list || index !== origin.index) move(key, list, index)
-    Object.assign(drag, { key: null, list: null, into: null })
+    const { list, index, space } = commit ? drag : {}, g = ghost.getBoundingClientRect(), g0 = ghost
+    if (space) typeof key === 'number' ? setMeta(key, { space }) : (parentOf(key).splice(parentOf(key).indexOf(key), 1), S.pinned[space].push(key), save())
+    else if (list && (list !== origin.list || index !== origin.index || S.space !== origin.space0)) move(key, list, index)
+    Object.assign(drag, { key: null, list: null, into: null, space: null })
     emit()
     requestAnimationFrame(() => {
       const to = [...document.querySelectorAll(`#noite [data-key="${key}"]:not(.n-ghost)`)].find(x => x.offsetParent)
@@ -463,7 +471,7 @@ function Footer() {
   return html`<div class="n-foot">
     <button class=${cls('n-btn', ui.archive && 'on')} data-tip="Archived Tabs" onClick=${() => setUi({ archive: !ui.archive })}>${Icon.library}</button>
     <div class="n-spaces">
-      ${S.spaces.map((s, i) => html`<button key=${s.id} class=${cls('n-space', s.id === S.space && 'active')} data-tip=${s.name} data-keys=${i < 9 ? `⌃ ${i + 1}` : null}
+      ${S.spaces.map((s, i) => html`<button key=${s.id} class=${cls('n-space', s.id === S.space && 'active', drag.space === s.id && 'on')} data-tip=${s.name} data-keys=${i < 9 ? `⌃ ${i + 1}` : null}
           onClick=${() => setSpace(s.id)} onContextMenu=${e => menu(e, [
             ['Edit Theme Color…', () => dialog('theme', s)], ['Rename Space…', () => dialog('rename', s)], ['Change Icon…', () => dialog('icon', s)],
             ...(S.spaces.length > 1 ? ['-', ['Delete Space', () => deleteSpace(s.id)]] : [])])}>

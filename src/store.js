@@ -198,6 +198,8 @@ async function move(key, list, index) {
   if (list === 'today' && typeof key === 'string' && !t) { const url = S.items[key].url; unpin(key); return create(url, { space: S.space }) }
   if (list === 'today') {
     // Today is shown highest index first; land just above the row below the slot (tabs.move indexes count after removal).
+    // A tab placed in another space's list (the drag switched spaces) joins it.
+    if (typeof key === 'number' && t.meta.space !== S.space) setMeta(key, { space: S.space })
     const rows = today(S.space).filter(x => x !== t), below = rows[index]
     const target = t && (below ? below.index + (t.index > below.index) : Math.min(t.index, rows[index - 1]?.index ?? t.index))
     return typeof key === 'string' ? unpin(key, target) : (moveTab(t, target), emit())
