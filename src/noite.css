@@ -130,20 +130,25 @@
   .n-fav { background: rgba(var(--ink), var(--a-tile)); height: 47px; display: flex; align-items: center; justify-content: center; position: relative; }
   .n-fav-audio { position: absolute; right: 6px; top: 5px; color: rgba(var(--ink), var(--a7)); scale: .75; }
   .n-favicon { width: var(--icon); height: var(--icon); display: block; flex: none; color: rgba(var(--ink), var(--a7)); }
-  .dragging { opacity: .35; }
+  /* Drag: the entry's own clone floats with the pointer, lifted; its real self holds the gap where it would land. */
+  .dragging { visibility: hidden; }
+  .n-ghost.n-ghost { position: fixed; z-index: 50; margin: 0; pointer-events: none; contain: none; content-visibility: visible; }
 
   .n-pages { flex: 1; overflow: hidden; position: relative; }
   .n-strip { display: flex; height: 100%; will-change: transform; }
   .n-strip.settle { transition: transform var(--dur-slide) var(--ease-out); }
   .n-page { flex: 0 0 100%; content-visibility: auto; overflow-y: auto; padding: 6px var(--sp-inset) 0; display: flex; flex-direction: column; }
   .n-page::-webkit-scrollbar { display: none; }
-  .n-fill { flex: 1; min-height: 20px; }
 
   /* Rows (tabs, folders, New Tab, splits) sit on a 41pt rhythm; hover lifts, the selected one is raised. */
   /* Fixed-size rows are contained: a hover relayouts one row, and rows scrolled out of view skip rendering. */
   :is(.n-row, .n-split) { height: 40px; margin-bottom: 1px; border-radius: var(--r4); corner-shape: var(--sq); position: relative; flex: none; display: flex; align-items: center; contain: strict; content-visibility: auto; }
   :is(.n-row, .n-split):hover { background: rgba(var(--ink), var(--a-hover)); }
   :is(.n-fav, .n-row, .n-split).active { background: rgba(255, 255, 255, var(--lift-active)); box-shadow: inset 0 0 0 2px var(--n-ring), var(--sh-card); }
+  /* A lifted ghost keeps its surface (a selected row's pill, a tile) and casts the floating shadow; a plain row is just icon and title. */
+  .n-ghost:is(.active, .n-fav) { box-shadow: inset 0 0 0 2px var(--n-ring), var(--sh-float); }
+  .n-ghost.n-fav:not(.active) { box-shadow: var(--sh-float); }
+  .n-ghost.n-row:not(.active) { opacity: .55; }
   .n-row { padding: 0 6px 0 var(--sp-card); gap: var(--sp-card); }
   .n-icon { width: var(--icon); height: var(--icon); flex: none; display: flex; align-items: center; justify-content: center; position: relative; color: rgba(var(--ink), var(--a8)); }
   .n-title { font-size: var(--fs3); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -163,7 +168,9 @@
   /* Children slide out from under the folder row (revealed by its clip edge), closing the same way. */
   .n-children { padding-left: var(--icon); overflow: clip; interpolate-size: allow-keywords; transition: height var(--dur-flow) var(--ease-flow), content-visibility var(--dur-flow) allow-discrete; }
   .n-folder:not(.open) > .n-children { height: 0; content-visibility: hidden; }
-  .n-row.drop-into { background: color-mix(in srgb, var(--n-accent) 30%, transparent); }
+  /* Dropping onto a folder fills its row edge to edge with the dark accent (an inverted surface) and opens a gap under it. */
+  .n-folder.drop-into > .n-row { --ink: 255, 255, 255; margin-inline: calc(-1 * var(--sp-inset)); padding-left: calc(10px + var(--sp-inset)); border-radius: 0; background: color-mix(in oklab, var(--n-accent) 60%, #000); color: #fff; }
+  .n-folder.drop-into:not(.open) { padding-bottom: 41px; }
 
   .n-divider { height: 16px; margin-bottom: 1px; display: flex; align-items: center; padding: 0 var(--sp-card); position: relative; flex: none; }
   .n-divider hr { flex: 1; margin: -1px 0 0; border: 0; border-top: .5px solid rgba(var(--ink), var(--a4)); clip-path: inset(-1px 0); transition: clip-path var(--dur-out); }

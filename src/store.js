@@ -79,6 +79,9 @@ const newSpace = (id, name, n) => ({ id, name, icon: '', colors: [SPACE_COLORS[n
 
 /** Edits a tab's vivExtData through a mutating callback. */
 async function setExt(id, edit) {
+  // Applied to the local copy at once (refresh keeps it until the browser's echo replaces it), so nothing renders stale.
+  const local = byKey.get(id)
+  if (local) { edit(local.ext); local.meta = local.ext.noite ?? {}; setTabs(tabs); emit() }
   const ext = extOf(await chrome.tabs.get(id))
   edit(ext)
   await chrome.tabs.update(id, { vivExtData: JSON.stringify(ext) })
@@ -135,7 +138,8 @@ const clearToday = id => today(id).filter(t => !t.active).forEach(t => close(t))
 async function close(t, auto = false) {
   if (!t.meta.item) {
     const list = today(t.meta.space), i = list.indexOf(t), next = list[i + 1] ?? list[i - 1]
-    if (t.active && next) activate(next)
+    // The row below takes the selection in the same frame the row disappears (no frame without an active tab).
+    if (t.active && next) next.active = true, activate(next)
     // The row disappears at once; the archive thumbnail is captured before the tab really goes.
     const c = { t, auto }
     closing.set(t.id, c)
@@ -163,7 +167,7 @@ function unpin(id, index = -1) {
   p.splice(p.indexOf(id), 1)
   delete S.items[id]
   const t = liveTab(id)
-  if (t) setMeta(t.id, { item: null, space: S.space }).then(() => chrome.tabs.move(t.id, { index }))
+  if (t) setMeta(t.id, { item: null, space: S.space }), moveTab(t, index)
   save()
 }
 
@@ -176,8 +180,16 @@ function addFolder(list = S.pinned[S.space]) {
   save()
 }
 
+/** Mirrors chrome.tabs.move (index -1: last) on the local list at once, so the sidebar never shows the old order while the browser catches up. */
+function moveTab(t, index) {
+  const to = index < 0 ? tabs.length - 1 : index, from = t.index
+  tabs.forEach(x => x.index += from < to ? -(x.index > from && x.index <= to) : +(x.index >= to && x.index < from))
+  t.index = to
+  chrome.tabs.move(t.id, { index })
+}
+
 /**
- * Moves a sidebar entry (item id string or tab id number) to `index` of `list`,
+ * Moves a sidebar entry (item id string or tab id number) to `index` of `list`, counted without the entry itself,
  * where `list` is a saved list (favourites, pinned or folder) or the string 'today'.
  */
 async function move(key, list, index) {
@@ -186,12 +198,11 @@ async function move(key, list, index) {
     // Today is shown highest index first; land just above the row below the slot (tabs.move indexes count after removal).
     const rows = today(S.space).filter(x => x !== t), below = rows[index]
     const target = t && (below ? below.index + (t.index > below.index) : Math.min(t.index, rows[index - 1]?.index ?? t.index))
-    return typeof key === 'string' ? unpin(key, target) : chrome.tabs.move(t.id, { index: target })
+    return typeof key === 'string' ? unpin(key, target) : (moveTab(t, target), emit())
   }
   if (typeof key === 'number') return pin(t, list, index)
-  const from = parentOf(key), i = from.indexOf(key)
-  from.splice(i, 1)
-  list.splice(from === list && i < index ? index - 1 : index, 0, key)
+  parentOf(key).splice(parentOf(key).indexOf(key), 1)
+  list.splice(index, 0, key)
   save()
 }
 

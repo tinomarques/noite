@@ -80,34 +80,101 @@ function Favicon({ src }) {
   return src && !broken ? html`<img class="n-favicon" src=${src} onError=${() => setBroken(true)}/>` : html`<span class="n-favicon">${Icon.globe}</span>`
 }
 
-/** Current drag: the dragged key plus the previewed drop target `{ list, index }`. */
-const drag = { key: null, list: null, index: 0 }
+/** The drag in flight: the dragged key and its landing slot, `index` within `list` counted without the dragged entry (`into` names a folder being dropped onto). */
+const drag = { key: null, list: null, index: 0, into: null }
 
-/** Commits the previewed drop. */
-const drop = e => { e.preventDefault(); e.stopPropagation(); const { key, list, index } = drag; drag.key = drag.list = null; move(key, list, index) }
+/** Starts Arc's drag on a sidebar entry (not from its buttons or rename field); see press. */
+const draggable = key => ({ onPointerDown: e => e.button === 0 && !e.target.closest('button, input') && press(e, key) })
 
-/** Previews dropping at `list`/`index` (re-rendering only when the slot changes). */
-const hover = (list, index) => (drag.list !== list || drag.index !== index) && (Object.assign(drag, { list, index }), emit())
+/** An entry's resting slot: a today tab's row, or a saved item's place in its list. */
+const slotOf = key => typeof key === 'number' ? { list: 'today', index: today(S.space).findIndex(t => t.id === key) } : { list: parentOf(key), index: parentOf(key).indexOf(key) }
 
-/** Drag handlers for a sidebar entry: hovering a slot previews the drop live (rows slide apart), Arc-style. */
-const draggable = (key, list, index, intoFolder) => ({
-  draggable: true,
-  onDragStart: e => { drag.key = key; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); emit() },
-  onDragEnd: () => { drag.key = drag.list = null; emit() },
-  onDragOver: e => {
-    if (drag.key == null) return
-    e.preventDefault()
-    e.stopPropagation()
-    const r = e.currentTarget.getBoundingClientRect(), y = (e.clientY - r.top) / r.height, x = (e.clientX - r.left) / r.width
-    intoFolder && y > .25 && y < .75 ? hover(intoFolder, intoFolder.length) : hover(list, index + ((list === S.favorites ? x : y) > .5))
-  },
-  onDrop: drop,
-})
+/**
+ * Arc's sidebar drag. Past 4pt of travel the entry lifts into a ghost (its own clone, so it keeps its look; a plain row
+ * goes translucent like a macOS drag image) that follows the pointer 1:1; its slot closes and its invisible self holds a gap where it would land, and the middle of a folder row
+ * fills the folder with the accent and opens a gap under it. Landing slots are read off a snapshot of the other entries'
+ * resting layout, taken once the slot has closed, so the moving gap never feeds back into the target. Escape or letting
+ * go outside the sidebar puts it back; a drop glides from the ghost into its slot.
+ */
+function press(e, key) {
+  const el = e.currentTarget, side = el.closest('.n-sidebar'), x0 = e.clientX, y0 = e.clientY, r = el.getBoundingClientRect()
+  let ghost, snap, origin
+  const follow = m => {
+    if (!ghost) {
+      if (Math.hypot(m.clientX - x0, m.clientY - y0) < 4) return
+      side.setPointerCapture(m.pointerId)
+      ghost = document.getElementById('noite').appendChild(el.cloneNode(true))
+      ghost.classList.add('n-ghost')
+      Object.assign(ghost.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` })
+      origin = slotOf(key)
+      Object.assign(drag, { key, into: null }, origin)
+      emit()
+      requestAnimationFrame(() => requestAnimationFrame(() => snap = snapshot(key, side)))
+    }
+    ghost.style.translate = `${m.clientX - x0}px ${m.clientY - y0}px`
+    const t = snap && target(snap, key, m.clientX, m.clientY, r.top + r.height / 2 + m.clientY - y0) || origin
+    if (drag.list !== t.list || drag.index !== t.index || drag.into !== t.into) Object.assign(drag, { into: null }, t), emit()
+  }
+  const end = commit => () => {
+    for (const [type, f] of listeners) document.removeEventListener(type, f)
+    if (!ghost) return
+    const { list, index } = commit ? drag : origin, g = ghost.getBoundingClientRect(), g0 = ghost
+    if (list !== origin.list || index !== origin.index) move(key, list, index)
+    Object.assign(drag, { key: null, list: null, into: null })
+    emit()
+    requestAnimationFrame(() => {
+      const to = [...document.querySelectorAll(`#noite [data-key="${key}"]:not(.n-ghost)`)].find(x => x.offsetParent)
+      if (!to) return g0.animate([{ opacity: 1 }, { opacity: 0 }], flow()).onfinish = () => g0.remove()
+      const t = to.getBoundingClientRect()
+      to.animate([{ transform: `translate(${g.left - t.left}px, ${g.top - t.top}px)` }, { transform: 'none' }], flow())
+      g0.remove()
+    })
+  }
+  const listeners = [['pointermove', follow], ['pointerup', end(true)], ['pointercancel', end(false)], ['keydown', k => k.key === 'Escape' && end(false)()]]
+  for (const [type, f] of listeners) document.addEventListener(type, f)
+}
 
-/** Drop target for an empty list (or the space below a list's rows). */
-const dropZone = (list, index) => ({ onDragOver: e => drag.key != null && (e.preventDefault(), hover(list, index)), onDrop: drop })
+/** Reads the other entries' resting layout (transforms of reflowing rows undone) for the drag of `key`. */
+function snapshot(key, side) {
+  const page = side.querySelector(`.n-page[data-space="${S.space}"]`), favs = side.querySelector('.n-favs'), rows = []
+  const at = el => {
+    const r = el.getBoundingClientRect()
+    let dx = 0, dy = 0
+    for (let a = el; a !== side; a = a.parentElement) if (a.dataset.key) { const m = new DOMMatrix(getComputedStyle(a).transform); dx += m.e; dy += m.f }
+    return { left: r.left - dx, right: r.right - dx, top: r.top - dy, bottom: r.bottom - dy }
+  }
+  const walk = list => list.filter(k => k !== key).forEach((k, index) => {
+    const item = S.items[k], el = page.querySelector(`[data-key="${k}"]`)
+    if (el) rows.push({ list, index, folder: item.children && item, ...at(item.children ? el.firstElementChild : el) })
+    if (item.children && item.open) walk(item.children)
+  })
+  walk(S.pinned[S.space])
+  today(S.space).filter(t => t.id !== key).forEach((t, index) => { const el = page.querySelector(`[data-key="${t.id}"]`); el && rows.push({ list: 'today', index, ...at(el) }) })
+  const d = page.querySelector('.n-divider').getBoundingClientRect()
+  return { side: side.getBoundingClientRect(), page, scroll: page.scrollTop, rows, divider: (d.top + d.bottom) / 2, favs: favs && at(favs),
+    tiles: S.favorites.filter(k => k !== key).map((k, index) => ({ index, ...at(favs.querySelector(`[data-key="${k}"]`)) })) }
+}
+
+/**
+ * The landing slot for the dragged entry's centre at (x, cy) (pointer y `py` for the favourites grid), or null to put it
+ * back: the favourites grid by tile, the middle half of a folder row into the folder, else between rows by their centres,
+ * pinned above the divider and today below. Folders only land in the pinned tree.
+ */
+function target(s, key, x, py, cy) {
+  const folder = S.items[key]?.children, y = cy + s.page.scrollTop - s.scroll
+  if (x < s.side.left - 24 || x > s.side.right + 24) return null
+  if (s.favs && py < s.favs.bottom + 4) return folder ? null : { list: S.favorites, index: (i => i < 0 ? s.tiles.length : i)(s.tiles.findIndex(t => py < t.top || (py <= t.bottom && x < (t.left + t.right) / 2))) }
+  const f = s.rows.find(r => r.folder && y > r.top + (r.bottom - r.top) / 4 && y < r.bottom - (r.bottom - r.top) / 4)
+  if (f) return { list: f.folder.children, index: 0, into: f.folder.id }
+  const pinned = y < s.divider, rows = s.rows.filter(r => (r.list === 'today') !== pinned), i = rows.filter(r => (r.top + r.bottom) / 2 < y).length
+  if (!pinned) return folder ? null : { list: 'today', index: i }
+  return rows[i] ? { list: rows[i].list, index: rows[i].index } : { list: S.pinned[S.space], index: S.pinned[S.space].filter(k => k !== key).length }
+}
 
 let flowTiming
+/** The reflow motion (the --dur-flow / --ease-flow tokens) for Web Animations. */
+const flow = () => flowTiming ??= (css => ({ duration: parseFloat(css.getPropertyValue('--dur-flow')), easing: css.getPropertyValue('--ease-flow') }))(getComputedStyle(document.documentElement))
+
 /**
  * Reflows children of `ref` (rows closing, opening, reordering, drag gaps): whenever the set or order of [data-key]
  * children changes, each visible one slides from its previous layout position to its new one (FLIP: compositor-only
@@ -120,23 +187,21 @@ function useFlip(ref) {
     if (!ref) return prev.current = new Map()
     // Rows in closed folders aren't rendered (no layout to read); a folder's open state is part of the signature.
     const els = [...ref.current?.querySelectorAll('[data-key]') ?? []].filter(el => !el.closest('.n-folder:not(.open) > .n-children'))
-    const keys = els.map(el => el.dataset.key + (el.classList.contains('open') ? '+' : ''))
+    const keys = els.map(el => el.dataset.key + (el.classList.contains('open') ? '+' : '') + (el.classList.contains('drop-into') ? '*' : ''))
     if (keys.join() === [...prev.current.keys()].join()) return
     const at = new Map(els.map((el, i) => [keys[i], [el.offsetLeft, el.offsetTop]])), top = ref.current.scrollTop, bottom = top + ref.current.clientHeight
-    const css = flowTiming ? null : getComputedStyle(document.documentElement)
-    flowTiming ??= { duration: parseFloat(css.getPropertyValue('--dur-flow')), easing: css.getPropertyValue('--ease-flow') }
     els.forEach((el, i) => {
       const [x, y] = at.get(keys[i]), old = prev.current.get(keys[i])
-      if (old && (old[0] !== x || old[1] !== y) && y < bottom && y + el.offsetHeight > top) el.animate([{ transform: `translate(${old[0] - x}px, ${old[1] - y}px)` }, { transform: 'none' }], flowTiming)
+      if (old && (old[0] !== x || old[1] !== y) && y < bottom && y + el.offsetHeight > top) el.animate([{ transform: `translate(${old[0] - x}px, ${old[1] - y}px)` }, { transform: 'none' }], flow())
     })
     prev.current = at
   })
 }
 
-/** Returns `keys` reordered to preview the in-flight drag over `list` (dragged key moved to the hovered slot). */
+/** Returns `keys` with the dragged entry moved to its landing slot when that is in `list` (where it holds the gap). */
 function preview(list, keys) {
-  const out = keys.filter(k => k !== drag.key), from = keys.indexOf(drag.key)
-  if (drag.list === list && drag.key != null) out.splice(Math.min(drag.index - (from > -1 && from < drag.index), out.length), 0, drag.key)
+  const out = keys.filter(k => k !== drag.key)
+  if (drag.list === list && drag.key != null) out.splice(Math.min(drag.index, out.length), 0, drag.key)
   return out
 }
 
@@ -188,7 +253,7 @@ function Favorites() {
   useFlip(ref)
   const keys = preview(S.favorites, S.favorites)
   if (!keys.length && drag.key == null) return null
-  return html`<div class="n-favs" ref=${ref} style=${{ gridTemplateColumns: `repeat(${clamp(keys.length, 1, 4)}, 1fr)` }} ...${dropZone(S.favorites, keys.length)}>
+  return html`<div class="n-favs" ref=${ref} style=${{ gridTemplateColumns: `repeat(${clamp(keys.length, 1, 4)}, 1fr)` }}>
     ${keys.map((id, i) => html`<${Fav} key=${id} item=${S.items[id] ?? tabItem(id)} index=${i}/>`)}
   </div>`
 }
@@ -197,7 +262,7 @@ function Favorites() {
 function Fav({ item, index }) {
   const t = liveTab(item.id)
   return html`<div data-key=${item.id} class=${cls('n-fav', t?.active && 'active', drag.key === item.id && 'dragging')} title=${t?.title ?? item.title}
-      onClick=${() => openItem(item)} onAuxClick=${e => e.button === 1 && t && close(t)} onContextMenu=${e => menu(e, itemMenu(item))} ...${draggable(item.id, S.favorites, index)}>
+      onClick=${() => openItem(item)} onAuxClick=${e => e.button === 1 && t && close(t)} onContextMenu=${e => menu(e, itemMenu(item))} ...${draggable(item.id)}>
     <${Favicon} src=${t?.favIconUrl || favicon(item.url)}/>
     ${t?.audible && html`<span class="n-fav-audio">${Icon.audio}</span>`}
   </div>`
@@ -291,15 +356,14 @@ function Page({ sp, near }) {
   const ref = useRef()
   useFlip(sp.id === S.space && ref)
   if (!near) return html`<div class="n-page"/>`
-  const rows = today(sp.id), stale = rows.some(t => !t.active), keys = preview('today', rows.map(t => t.id)), pinned = S.pinned[sp.id]
-  return html`<div class="n-page" ref=${ref}>
+  const rows = today(sp.id), stale = rows.some(t => !t.active), keys = preview(sp.id === S.space && 'today', rows.map(t => t.id)), pinned = S.pinned[sp.id]
+  return html`<div class="n-page" data-space=${sp.id} ref=${ref}>
     <${Tree} list=${pinned}/>
-    <div class=${cls('n-divider', stale && 'clearable')} ...${dropZone(pinned, pinned.length)}>
+    <div class=${cls('n-divider', stale && 'clearable')}>
       <hr/>${stale && html`<button class="n-clear" data-tip="Clear unselected Today tabs" data-keys="⇧ ⌘ K" onClick=${() => clearToday(sp.id)}>Clear</button>`}
     </div>
     <div class="n-row n-newtab" onClick=${() => openPalette('new')}><span class="n-icon">${Icon.plus}</span><span class="n-title">New Tab</span></div>
     ${groups(keys).map((g, i) => g.length > 1 ? html`<${SplitRow} key=${g[0]} ids=${g}/>` : html`<${TabRow} key=${g[0]} id=${g[0]} index=${i}/>`)}
-    <div class="n-fill" ...${dropZone('today', rows.length)}/>
   </div>`
 }
 
@@ -340,9 +404,9 @@ const rowButtons = (entries, t, pinned) => html`
 /** A pinned folder row and its children (revealed while open). */
 function FolderRow({ item, list, index }) {
   const entries = [['Rename…', rename(item.id)], ['New Folder Inside', () => addFolder(item.children)], '-', ['Delete Folder', () => unpin(item.id)]]
-  return html`<div data-key=${item.id} class=${cls('n-folder', item.open && 'open')}>
-    <div class=${cls('n-row', drag.list === item.children && 'drop-into')} onClick=${() => { item.open = !item.open; save() }}
-        onDblClick=${rename(item.id)} onContextMenu=${e => menu(e, entries)} ...${draggable(item.id, list, index, item.children)}>
+  return html`<div data-key=${item.id} class=${cls('n-folder', item.open && 'open', drag.into === item.id && 'drop-into', drag.key === item.id && 'dragging')}>
+    <div class="n-row" onClick=${() => { item.open = !item.open; save() }}
+        onDblClick=${rename(item.id)} onContextMenu=${e => menu(e, entries)} ...${draggable(item.id)}>
       <span class="n-icon n-chevron">${Icon.chevron}</span>
       ${title(item.id, item.title, v => { item.title = v; save() })}
       ${rowButtons(() => entries)}
@@ -357,7 +421,7 @@ function ItemRow({ item, list, index }) {
   return html`<div data-key=${item.id} class=${cls('n-row', t?.active && 'active', !t && 'unloaded', drag.key === item.id && 'dragging')}
       title=${ui.renaming === item.id ? null : t?.title ?? item.title}
       onClick=${() => openItem(item)} onAuxClick=${e => e.button === 1 && t && close(t)} onDblClick=${rename(item.id)}
-      onContextMenu=${e => menu(e, itemMenu(item))} ...${draggable(item.id, list, index)}>
+      onContextMenu=${e => menu(e, itemMenu(item))} ...${draggable(item.id)}>
     <span class="n-icon" title=${moved ? '' : null} data-tip=${moved ? 'Back to Pinned URL' : null} onClick=${moved ? e => { e.stopPropagation(); chrome.tabs.update(t.id, { url: item.url }) } : null}>
       ${moved && html`<span class="n-reset">${Icon.back}</span>`}<${Favicon} src=${t?.favIconUrl || favicon(item.url)}/>
     </span>
@@ -372,7 +436,7 @@ function TabRow({ id, index }) {
   const t = liveTab(id)
   return html`<div data-key=${id} class=${cls('n-row', t.active && 'active', drag.key === id && 'dragging')} title=${ui.renaming === id ? null : t.title}
       onClick=${() => activate(t)} onAuxClick=${e => e.button === 1 && close(t)} onDblClick=${rename(id)}
-      onContextMenu=${e => menu(e, tabMenu(t))} ...${draggable(id, 'today', index)}>
+      onContextMenu=${e => menu(e, tabMenu(t))} ...${draggable(id)}>
     <span class="n-icon"><${Favicon} src=${t.favIconUrl}/></span>
     ${title(id, t.title, v => setMeta(id, { title: v }))}
     ${rowButtons(() => tabMenu(t), t)}
