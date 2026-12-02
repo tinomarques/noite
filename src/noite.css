@@ -1,9 +1,10 @@
 /* Vivaldi's own chrome is replaced by ours. */
 #browser #header, #browser .mainbar, #browser #panels-container, #browser #footer, #browser .bookmark-bar, #browser #tabs-tabbar-container { display: none !important; }
 #browser, #browser #main, #browser .inner, #browser #webview-container, #browser #webpage-stack { background: transparent !important; }
-#app { background: var(--n-bg-img), var(--n-bg); transition: background-color var(--dur-settle) var(--ease-out); }
-.n-swiping #app { transition: none; }
-#browser #main { padding: var(--sp-card) var(--sp-card) var(--sp-card) var(--n-w); -webkit-app-region: drag; }
+#app { background: var(--n-bg-img), var(--n-bg); transition: background-color var(--dur-snap) var(--ease-out); }
+#browser #main { padding: var(--sp-card) var(--sp-card) var(--sp-card) var(--n-w); -webkit-app-region: drag; transition: padding-left var(--dur-snap) var(--ease-out); }
+/* While a gesture drives the frame directly (swipe, resize, theme drag), nothing eases behind it. */
+.n-live :is(#app, #browser #main, #noite .n-sidebar) { transition: none !important; }
 #browser #webview-container { -webkit-app-region: no-drag; }
 /*
  * Every page (and every pane of a split) is a floating card. Pages are separate compositor surfaces that CSS can't clip,
@@ -26,7 +27,8 @@
  * - Raised frame states (hovered and selected rows) lift with white, at --lift-hover / --lift-active.
  * - Geometry: spacing --sp-*, radii --r1 … --r4 (+ pill), type --fs1 … --fs5, controls --btn / --btn-sm.
  * - Shadows: --sh-hair (edge), --sh-card (resting), --sh-tile (both), --sh-float (floating), --sh-panel (modal).
- * - Motion: --dur-* / --ease-* (JS animations read the same tokens).
+ * - Motion (measured on Arc footage): hovers are instant; --dur-in/out fades; --dur-snap moves (sidebar toggle, space
+ *   switch, swipe snap) with a strong ease-out; --dur-flow reflows (rows closing/opening, folders, drag gaps). JS reads the same tokens.
  */
 :root {
   --ink: 0, 0, 0; --lift-hover: .22; --lift-active: .76;
@@ -37,10 +39,11 @@
   --sh-hair: 0 0 0 .5px rgba(var(--ink), var(--a3)); --sh-card: 0 1px 3px rgba(0, 0, 0, .1); --sh-tile: var(--sh-hair), var(--sh-card);
   --sh-float: var(--sh-hair), 0 10px 40px rgba(0, 0, 0, .25); --sh-panel: var(--sh-hair), 0 24px 70px rgba(0, 0, 0, .22), 0 6px 20px rgba(0, 0, 0, .08);
   --sys-accent: #2c62f6;
-  --dur-fast: 100ms; --dur-pop: 160ms; --dur-slide: 260ms; --dur-settle: 340ms;
-  --ease-out: cubic-bezier(.2, .9, .3, 1); --ease-in: cubic-bezier(.4, 0, 1, 1); --ease-pop: cubic-bezier(.2, .9, .3, 1.15); --ease-settle: cubic-bezier(.25, 1, .35, 1); --ease-spring: cubic-bezier(.25, 1.25, .4, 1);
+  --dur-in: 100ms; --dur-out: 75ms; --dur-snap: 110ms; --dur-flow: 230ms;
+  --ease-out: cubic-bezier(.2, .9, .3, 1); --ease-flow: cubic-bezier(.35, 0, .25, 1);
+  --a-tile: var(--a1); interpolate-size: allow-keywords;
 }
-:root.n-dark { --ink: 255, 255, 255; --lift-hover: .07; --lift-active: .16; --sh-panel: var(--sh-hair), 0 30px 80px rgba(0, 0, 0, .5); }
+:root.n-dark { --ink: 255, 255, 255; --lift-hover: .07; --lift-active: .16; --a-tile: .12; --sh-panel: var(--sh-hair), 0 30px 80px rgba(0, 0, 0, .5); }
 
 #noite { --text: var(--n-title); font: var(--fs2)/1.25 -apple-system, BlinkMacSystemFont, sans-serif; color: var(--text); -webkit-font-smoothing: antialiased; }
 #noite button { all: unset; display: flex; align-items: center; justify-content: center; flex: none; }
@@ -62,7 +65,13 @@
   .n-keys { display: flex; gap: 3px; }
 
   /* Sidebar */
-  .n-sidebar { position: fixed; z-index: 10; inset: 0 auto 0 0; width: var(--n-sw); display: flex; flex-direction: column; user-select: none; -webkit-app-region: drag; }
+  /* One sidebar, three modes: docked; hidden (slid out with the page edge); floating over the page while peeking. */
+  .n-sidebar { position: fixed; z-index: 10; inset: 0 auto 0 0; width: var(--n-sw); display: flex; flex-direction: column; user-select: none; -webkit-app-region: drag;
+    transition: transform var(--dur-snap) var(--ease-out), visibility 0s; }
+  /* Docked → hidden: its right edge stays glued to the page's sliding left edge; a floating one slides fully out. */
+  .n-sidebar.hidden { transform: translateX(calc(var(--sp-card) - 100%)); visibility: hidden; transition: transform var(--dur-snap) var(--ease-out), visibility 0s var(--dur-snap); }
+  .n-sidebar.hidden.float { transform: translateX(calc(-100% - 2 * var(--sp-float))); }
+  .n-sidebar.float { z-index: 12; inset: var(--sp-float) auto var(--sp-float) var(--sp-float); border-radius: var(--r4); background: var(--n-bg-img), var(--n-bg); overflow: hidden; box-shadow: var(--sh-float); -webkit-app-region: no-drag; }
   /* One drag-exempt region per section (not per row): macOS rebuilds the window's drag shape from every region after layout. */
   .n-sidebar :is(.n-head button, .n-url, .n-favs, .n-pages, .n-foot button) { -webkit-app-region: no-drag; }
   .n-resize { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize; -webkit-app-region: no-drag; }
@@ -78,7 +87,7 @@
 
   /* Ghost buttons, on any surface: ink icon, ink fill on hover / press / on. */
   :is(.n-btn, .n-url-btn, .n-close, .n-more, .n-audio, .n-space, .n-modes button, .n-pm button, .n-arch-gear) {
-    border-radius: var(--r2); color: rgba(var(--ink), var(--a8)); transition: background-color var(--dur-fast);
+    border-radius: var(--r2); color: rgba(var(--ink), var(--a8));
     &:hover:not([disabled]), &.on { background: rgba(var(--ink), var(--a2)); }
     &:active:not([disabled]) { background: rgba(var(--ink), var(--a3)); }
     &[disabled] { color: rgba(var(--ink), var(--a5)); }
@@ -89,10 +98,13 @@
   :is(.n-url-btn, .n-close, .n-more, .n-audio) { width: var(--btn-sm); height: var(--btn-sm); }
 
   /* Fields and tiles: a resting ink fill that deepens on hover. */
-  :is(.n-url, .n-fav) { border-radius: 11px; corner-shape: var(--sq); background: rgba(var(--ink), var(--a1)); transition: background-color var(--dur-fast); &:hover { background: rgba(var(--ink), var(--a2)); } }
+  :is(.n-url, .n-fav) { border-radius: 11px; corner-shape: var(--sq); &:hover { background: rgba(var(--ink), var(--a2)); } }
+  .n-url { background: rgba(var(--ink), var(--a1)); }
+  .n-fav { background: rgba(var(--ink), var(--a-tile)); }
   .n-url { flex: none; margin: 0 var(--sp-inset); height: 36px; padding: 0 5px 0 13px; display: flex; align-items: center; gap: 2px; color: rgba(var(--ink), var(--a9)); font-size: var(--fs3); }
   .n-url-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .n-url-btn { opacity: 0; transition: opacity var(--dur-fast), background-color var(--dur-fast); }
+  .n-url-btn { opacity: 0; transition: opacity var(--dur-out); }
+  .n-url:hover .n-url-btn { transition-duration: var(--dur-in); }
   .n-url:hover .n-url-btn { opacity: 1; }
   .n-url.empty { gap: var(--sp-inset); color: rgba(var(--ink), var(--a7)); }
 
@@ -104,14 +116,14 @@
 
   .n-pages { flex: 1; overflow: hidden; position: relative; }
   .n-strip { display: flex; height: 100%; will-change: transform; }
-  .n-strip.settle { transition: transform var(--dur-settle) var(--ease-settle); }
+  .n-strip.settle { transition: transform var(--dur-snap) var(--ease-out); }
   .n-page { flex: 0 0 100%; content-visibility: auto; overflow-y: auto; padding: 7px var(--sp-inset) 0; display: flex; flex-direction: column; }
   .n-page::-webkit-scrollbar { display: none; }
   .n-fill { flex: 1; min-height: 20px; }
 
   /* Rows (tabs, folders, New Tab, splits) sit on a 41pt rhythm; hover lifts, the selected one is raised. */
   /* Fixed-size rows are contained: a hover relayouts one row, and rows scrolled out of view skip rendering. */
-  :is(.n-row, .n-split) { height: 40px; margin-bottom: 1px; border-radius: var(--r4); corner-shape: var(--sq); position: relative; flex: none; display: flex; align-items: center; contain: strict; content-visibility: auto; transition: background-color var(--dur-fast); }
+  :is(.n-row, .n-split) { height: 40px; margin-bottom: 1px; border-radius: var(--r4); corner-shape: var(--sq); position: relative; flex: none; display: flex; align-items: center; contain: strict; content-visibility: auto; }
   :is(.n-row, .n-split):hover { background: rgba(255, 255, 255, var(--lift-hover)); }
   :is(.n-fav, .n-row, .n-split).active { background: rgba(255, 255, 255, var(--lift-active)); box-shadow: inset 0 0 0 2px var(--n-ring), var(--sh-card); }
   .n-row { padding: 0 6px 0 var(--sp-card); gap: var(--sp-card); }
@@ -128,14 +140,17 @@
   .n-rename { all: unset; flex: 1; min-width: 0; font: inherit; font-size: var(--fs3); color: inherit; -webkit-user-select: text; }
 
   .n-folder > .n-row .n-title { font-size: var(--fs2); font-weight: 600; color: rgba(var(--ink), var(--a7)); }
-  .n-chevron { transition: transform var(--dur-pop) var(--ease-out); }
+  .n-chevron { transition: transform var(--dur-flow) var(--ease-flow); }
   .n-folder.open > .n-row .n-chevron { transform: rotate(90deg); }
-  .n-children { padding-left: var(--icon); }
-  .n-row.drop-into { background: rgba(var(--ink), var(--a2)); }
+  /* Children slide out from under the folder row (revealed by its clip edge), closing the same way. */
+  .n-children { padding-left: var(--icon); overflow: clip; transition: height var(--dur-flow) var(--ease-flow); }
+  .n-folder:not(.open) > .n-children { height: 0; }
+  .n-row.drop-into { background: color-mix(in srgb, var(--n-accent) 30%, transparent); }
 
   .n-divider { height: 16px; margin-bottom: 1px; display: flex; align-items: center; padding: 0 var(--sp-card); position: relative; flex: none; }
-  .n-divider hr { flex: 1; margin: -1px 0 0; border: 0; border-top: .5px solid rgba(var(--ink), var(--a4)); clip-path: inset(-1px 0); transition: clip-path var(--dur-pop) var(--ease-out); }
-  .n-clear { position: absolute; right: 6px; gap: 3px; padding: 0 4px; height: 18px; border-radius: var(--r1); color: rgba(var(--ink), var(--a6)); font-size: var(--fs1); font-weight: 600; opacity: 0; transition: opacity var(--dur-pop) var(--ease-out), color var(--dur-fast); }
+  .n-divider hr { flex: 1; margin: -1px 0 0; border: 0; border-top: .5px solid rgba(var(--ink), var(--a4)); clip-path: inset(-1px 0); transition: clip-path var(--dur-out); }
+  .n-clear { position: absolute; right: 6px; gap: 3px; padding: 0 4px; height: 18px; border-radius: var(--r1); color: rgba(var(--ink), var(--a6)); font-size: var(--fs1); font-weight: 600; opacity: 0; transition: opacity var(--dur-out); }
+  .n-sidebar:hover .clearable :is(hr, .n-clear) { transition-duration: calc(var(--dur-in) * 1.3); }
   .n-clear svg { scale: .9; }
   .n-sidebar:hover .clearable .n-clear { opacity: 1; }
   .n-sidebar:hover .clearable hr { clip-path: inset(-1px 52px -1px 0); }
@@ -151,29 +166,27 @@
   .n-foot .n-btn svg[width="11.5"] { width: 14px; height: 14px; }
   .n-spaces { flex: 1; display: flex; justify-content: center; }
   .n-space { width: 34px; height: 32px; }
-  .n-emoji { font-size: var(--icon); filter: grayscale(1); opacity: .5; transition: filter var(--dur-pop), opacity var(--dur-pop); }
+  .n-emoji { font-size: var(--icon); filter: grayscale(1); opacity: .5; transition: filter var(--dur-snap), opacity var(--dur-snap); }
   .n-space.active .n-emoji { filter: none; opacity: 1; }
   .n-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(var(--ink), var(--a5)); }
   .n-space.active .n-dot { background: rgba(var(--ink), var(--a9)); }
 
   /* Hidden sidebar: touching the left edge floats it over the page; a band beside it notices the pointer leaving. */
-  .n-edge, .n-catch, .n-peek { -webkit-app-region: no-drag; }
-  .n-edge { position: fixed; z-index: 11; inset: 0 auto 0 0; width: var(--sp-card); }
-  .n-catch { position: fixed; z-index: 11; inset: 0 auto 0 calc(var(--sp-float) + var(--n-sw)); width: 72px; }
-  .n-peek { position: fixed; z-index: 12; inset: var(--sp-float) auto var(--sp-float) var(--sp-float); width: var(--n-sw); border-radius: var(--r4); background: var(--n-bg-img), var(--n-bg); overflow: hidden; box-shadow: var(--sh-float);
-    transform: translateX(calc(-100% - 2 * var(--sp-float))); visibility: hidden; transition: transform var(--dur-slide) var(--ease-in), visibility 0s var(--dur-slide); }
-  .n-peek.open { transform: none; visibility: visible; transition: transform var(--dur-settle) var(--ease-out), visibility 0s; }
-  .n-peek .n-sidebar { position: absolute; inset: 0; width: auto; }
+  .n-edge, .n-catch { position: fixed; z-index: 11; -webkit-app-region: no-drag; }
+  .n-edge { inset: 0 auto 0 0; width: var(--sp-card); }
+  .n-catch { inset: 0 auto 0 calc(var(--sp-float) + var(--n-sw)); width: 72px; }
 
   /* Page-area surfaces: the blank card of an empty space, and the archive. */
-  :is(.n-empty, .n-archive) { position: fixed; z-index: 5; inset: var(--sp-card) var(--sp-card) var(--sp-card) var(--n-w); border-radius: var(--r2); box-shadow: var(--sh-tile); }
+  :is(.n-empty, .n-archive) { position: fixed; z-index: 5; inset: var(--sp-card) var(--sp-card) var(--sp-card) var(--n-w); border-radius: var(--r2); box-shadow: var(--sh-tile); transition: left var(--dur-snap) var(--ease-out); }
 
   /* Modals: command bar, prompt, theme editor — paper, one radius, one shadow, one entrance. */
-  .n-modal-bg { position: fixed; z-index: 100; inset: 0; -webkit-app-region: no-drag; background: color-mix(in srgb, var(--n-bg) 55%, transparent); animation: n-fade var(--dur-fast); }
-  .n-modal-bg.clear { background: none; }
-  :is(.n-palette, .n-prompt, .n-theme) { border-radius: 13px; corner-shape: var(--sq); box-shadow: var(--sh-panel); animation: n-pop var(--dur-pop) var(--ease-pop); }
+  /* Modals: the scrim washes the window in the space colour (fading in and out); panels appear and vanish at once. */
+  :is(.n-scrim, .n-dismiss) { position: fixed; z-index: 100; inset: 0; -webkit-app-region: no-drag; }
+  .n-scrim { background: color-mix(in srgb, var(--n-bg) 55%, transparent); opacity: 0; pointer-events: none; transition: opacity var(--dur-out); }
+  .n-scrim.on { opacity: 1; pointer-events: auto; transition-duration: var(--dur-in); }
+  :is(.n-palette, .n-prompt, .n-theme) { z-index: 101; border-radius: 13px; corner-shape: var(--sq); box-shadow: var(--sh-panel); }
 
-  .n-palette { position: absolute; left: 50%; top: 32%; width: clamp(560px, calc(30vw + 200px), 800px); translate: -50% 0; background: color-mix(in srgb, var(--n-accent) 4%, var(--paper)); overflow: hidden; }
+  .n-palette { position: fixed; left: 50%; top: 32%; width: min(768px, 90vw); translate: -50% 0; background: color-mix(in srgb, var(--n-accent) 4%, var(--paper)); overflow: hidden; }
   .n-pal-input { display: flex; align-items: center; height: 68px; padding: 0 20px 0 24px; gap: 12px; }
   .n-pal-input input { all: unset; flex: 1; min-width: 0; font-size: var(--fs5); color: inherit; caret-color: var(--n-accent); }
   .n-pal-input input::placeholder { color: rgba(var(--ink), var(--a6)); }
@@ -195,7 +208,7 @@
   .n-pal-switch { display: flex; align-items: center; gap: var(--sp-inset); font-weight: 500; font-size: var(--fs2); white-space: nowrap; }
   .n-pal-switch kbd { width: var(--btn-sm); height: var(--btn-sm); }
 
-  .n-prompt { position: absolute; left: 50%; top: 38%; translate: -50% -50%; width: 360px; padding: 22px 22px 18px; }
+  .n-prompt { position: fixed; left: 50%; top: 38%; translate: -50% -50%; width: 360px; padding: 22px 22px 18px; }
   .n-prompt-title { font-size: var(--fs4); font-weight: 600; margin-bottom: 14px; }
   .n-prompt input { all: unset; display: block; width: 100%; height: 34px; padding: 0 var(--sp-card); border-radius: var(--r2); box-shadow: inset 0 0 0 1px rgba(var(--ink), var(--a4)); font-size: var(--fs3); }
   .n-prompt input:focus { box-shadow: inset 0 0 0 1px rgba(var(--ink), var(--a4)), 0 0 0 3px color-mix(in srgb, var(--sys-accent) 30%, transparent); }
@@ -205,14 +218,14 @@
 
   /* Tooltip + toast: inverted pills tinted with the space. */
   :is(.n-tip, .n-toast) { position: fixed; font-size: var(--fs2); font-weight: 500; white-space: nowrap; border-radius: var(--pill); box-shadow: var(--sh-float); }
-  .n-tip { z-index: 200; display: flex; align-items: center; gap: var(--sp-card); padding: 6px 7px 6px 12px; pointer-events: none; animation: n-fade var(--dur-fast); }
+  .n-tip { z-index: 200; display: flex; align-items: center; gap: var(--sp-card); padding: 6px 7px 6px 12px; pointer-events: none; animation: n-fade var(--dur-in); }
   .n-tip:has(small) { border-radius: 15px; }
   .n-tip:not(:has(kbd)) { padding-right: 12px; }
   .n-tip.right { translate: 0 -50%; }
   .n-tip.above { translate: -50% -100%; }
   .n-tip.below { translate: -50% 0; }
   .n-tip small { display: block; font-size: var(--fs1); font-weight: 400; color: rgba(var(--ink), var(--a9)); margin-top: 1px; }
-  .n-toast { z-index: 150; top: 22px; left: calc((100vw + var(--n-w) - var(--sp-card)) / 2); translate: -50% 0; padding: var(--sp-inset) 14px; animation: n-pop var(--dur-pop) var(--ease-pop); }
+  .n-toast { z-index: 150; top: 22px; left: calc((100vw + var(--n-w) - var(--sp-card)) / 2); translate: -50% 0; padding: var(--sp-inset) 14px; animation: n-fade var(--dur-in); }
 
   /* Theme editor */
   .n-theme { position: fixed; top: var(--sp-card); left: calc(var(--n-w) + 4px); width: 366px; padding: var(--sp-card); color: rgba(var(--ink), var(--a8)); }
@@ -230,7 +243,7 @@
   .n-swatch-row { display: flex; align-items: center; justify-content: space-between; padding: 14px 0 var(--sp-card); }
   .n-swatch-row > button:first-child svg { rotate: 180deg; }
   .n-swatch-row > button:is(:first-child, :last-child) { width: 22px; height: 26px; }
-  .n-swatch { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c), #fff 40%), var(--c) 55%, color-mix(in srgb, var(--c), #000 18%)); transition: scale var(--dur-fast) var(--ease-out); }
+  .n-swatch { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c), #fff 40%), var(--c) 55%, color-mix(in srgb, var(--c), #000 18%)); transition: scale var(--dur-in) var(--ease-out); }
   .n-swatch:hover { scale: 1.1; }
   .n-theme-bottom { display: flex; align-items: center; gap: 18px; padding: 4px 4px 4px 6px; }
   .n-grain { position: relative; flex: 1; height: 38px; touch-action: none; }
@@ -253,7 +266,7 @@
   .n-arch-space { gap: var(--sp-inset); padding: 6px var(--sp-card); font-size: var(--fs5); font-weight: 700; }
   .n-caret { font-size: 9px; opacity: .6; }
   .n-seg { margin-left: auto; display: flex; padding: 3px; }
-  .n-seg button { padding: 6px 11px; border-radius: var(--r1); font-size: var(--fs2); font-weight: 600; color: rgba(var(--ink), var(--a7)); transition: background-color var(--dur-fast), color var(--dur-fast); }
+  .n-seg button { padding: 6px 11px; border-radius: var(--r1); font-size: var(--fs2); font-weight: 600; color: rgba(var(--ink), var(--a7)); }
   .n-seg button.on { background: var(--paper); color: var(--text); box-shadow: var(--sh-card); }
   .n-dark & .n-seg button.on { background: rgba(var(--ink), var(--a5)); }
   .n-arch-gear { width: 34px; height: 34px; }
@@ -262,12 +275,11 @@
   .n-arch-day { font-size: var(--fs2); font-weight: 600; margin-top: var(--sp-inset); }
   .n-arch-empty { padding: 60px 0; text-align: center; font-size: var(--fs3); }
   .n-card { cursor: default; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 200px; }
-  .n-thumb { aspect-ratio: 16 / 10; border-radius: var(--r3); overflow: hidden; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: var(--sh-tile); transition: box-shadow var(--dur-pop), translate var(--dur-pop) var(--ease-out); }
+  .n-thumb { aspect-ratio: 16 / 10; border-radius: var(--r3); overflow: hidden; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: var(--sh-tile); transition: box-shadow var(--dur-in), translate var(--dur-in) var(--ease-out); }
   .n-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
   .n-thumb .n-favicon { scale: 2; }
   .n-card:hover .n-thumb { translate: 0 -2px; box-shadow: var(--sh-hair), 0 8px 20px rgba(0, 0, 0, .12); }
   .n-cap { display: flex; align-items: center; gap: var(--sp-inset); margin-top: 9px; font-size: var(--fs2); font-weight: 600; }
   .n-cap span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
-@keyframes n-pop { from { opacity: 0; scale: .97; } }
 @keyframes n-fade { from { opacity: 0; } }

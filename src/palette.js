@@ -72,8 +72,7 @@ function Palette({ mode, arg }) {
     else if (e.key === 'Escape') actions ? setActions(false) : setUi({ palette: null })
     else if (e.key === 'Tab' || (e.key === 'Backspace' && !q && actions)) { e.preventDefault(); setActions(!actions); setSel(0) }
   }
-  return html`<div class="n-modal-bg" onMouseDown=${e => e.target === e.currentTarget && setUi({ palette: null })}>
-    <div class="n-palette">
+  return html`<div class="n-palette">
       <div class="n-pal-input">
         <span class="n-pal-glyph">${mode === 'url' && !actions ? html`<${Favicon} src=${t.favIconUrl}/>` : Icon.search}</span>
         ${actions && html`<span class="n-chip">Actions</span>`}
@@ -89,7 +88,6 @@ function Palette({ mode, arg }) {
           <${Keys} keys=${r.keys} one/>
         </div>`)}
       </div>`}
-    </div>
   </div>`
 }
 
@@ -99,8 +97,7 @@ function Prompt({ kind, sp }) {
   const input = useSelect()
   const done = () => { kind === 'icon' ? sp.icon = [...new Intl.Segmenter().segment(v)][0]?.segment ?? '' : sp.name = v.trim() || sp.name; ui.dialog = null; save() }
   const cancel = () => setUi({ dialog: null })
-  return html`<div class="n-modal-bg" onMouseDown=${e => e.target === e.currentTarget && cancel()}>
-    <div class="n-prompt">
+  return html`<div class="n-prompt">
       <div class="n-prompt-title">${kind === 'icon' ? `Change Icon for “${sp.name}”` : `Rename “${sp.name}”`}</div>
       <input ref=${input} value=${v} placeholder=${kind === 'icon' ? 'Type or pick an emoji (⌃⌘Space)' : 'Space name'}
         onInput=${e => setV(e.target.value)} onKeyDown=${e => e.key === 'Enter' ? done() : e.key === 'Escape' && cancel()}/>
@@ -108,7 +105,6 @@ function Prompt({ kind, sp }) {
         <button class="n-pbtn" onClick=${cancel}>Cancel <kbd>esc</kbd></button>
         <button class="n-pbtn primary" onClick=${done}>${kind === 'icon' ? 'Save' : 'Rename'} <kbd>↩</kbd></button>
       </div>
-    </div>
   </div>`
 }
 
@@ -128,7 +124,7 @@ function ThemeEditor({ sp }) {
   const set = patch => { Object.assign(sp, patch); save() }
   const live = patch => { Object.assign(sp, patch); emit() }
   // Live drags skip the frame's colour transition so it tracks the pointer; they persist on release.
-  const liveDrag = (e, f) => { document.documentElement.classList.add('n-swiping'); track(e, f, () => { document.documentElement.classList.remove('n-swiping'); save() }) }
+  const liveDrag = (e, f) => { document.documentElement.classList.add('n-live'); track(e, f, () => { document.documentElement.classList.remove('n-live'); save() }) }
   const R = 150, at = c => { const [h, s] = hsl(rgb(c)); return [Math.cos(h * Math.PI / 180) * s / 100 * R, Math.sin(h * Math.PI / 180) * s / 100 * R] }
   const dragDot = i => e => {
     const pad = e.currentTarget.parentElement.getBoundingClientRect()
@@ -147,7 +143,7 @@ function ThemeEditor({ sp }) {
     liveDrag(e, m => live({ grain: clamp((m.clientX - r.left) / r.width, 0, 1) }))
   }
   const wave = Array.from({ length: 41 }, (_, i) => `${i * 5.75},${10 + Math.sin(i * .9) * (1.5 + sp.grain * 3.5)}`).join(' ')
-  return html`<div class="n-modal-bg clear" onMouseDown=${e => e.target === e.currentTarget && setUi({ dialog: null })}>
+  return html`<div class="n-dismiss" onMouseDown=${() => setUi({ dialog: null })}/>
     <div class="n-theme">
       <div class="n-pad">
         <div class="n-modes">${[['auto', Icon.sparkle, 'Automatic'], ['light', Icon.sun, 'Light'], ['dark', Icon.moon, 'Dark']].map(([m, ic, tip]) =>
@@ -170,6 +166,5 @@ function ThemeEditor({ sp }) {
         </div>
         <div class="n-dial" onPointerDown=${dial} data-tip="Intensity"><span class="n-knob" style=${{ transform: `rotate(${sp.intensity * 300 - 150}deg)` }}/></div>
       </div>
-    </div>
-  </div>`
+    </div>`
 }

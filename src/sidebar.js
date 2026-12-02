@@ -97,20 +97,23 @@ const draggable = (key, list, index, intoFolder) => ({
 /** Drop target for an empty list (or the space below a list's rows). */
 const dropZone = (list, index) => ({ onDragOver: e => drag.key != null && (e.preventDefault(), hover(list, index)), onDrop: drop })
 
-/** Animates children of `ref` from their previous positions to their new ones while dragging (FLIP, compositor-only; motion from the CSS tokens). */
+/**
+ * Reflows children of `ref` (rows closing, opening, reordering, drag gaps): whenever the set or order of [data-key]
+ * children changes, each slides from its previous layout position to its new one (FLIP: compositor-only transforms,
+ * timed by the --dur-flow / --ease-flow tokens). Positions are layout offsets, so scrolling doesn't skew them.
+ */
 function useFlip(ref) {
-  const rects = useRef(new Map())
+  const prev = useRef({ sig: '', at: new Map() })
   useLayoutEffect(() => {
-    if (drag.key == null) return rects.current.clear()
-    const next = new Map(), css = getComputedStyle(document.documentElement)
-    const timing = { duration: parseFloat(css.getPropertyValue('--dur-slide')), easing: css.getPropertyValue('--ease-spring') }
-    for (const el of ref.current?.querySelectorAll('[data-key]') ?? []) {
-      const r = el.getBoundingClientRect(), old = rects.current.get(el.dataset.key)
-      next.set(el.dataset.key, r)
-      if (old && (old.top !== r.top || old.left !== r.left))
-        el.animate([{ transform: `translate(${old.left - r.left}px, ${old.top - r.top}px)` }, { transform: 'none' }], timing)
+    const els = [...ref.current?.querySelectorAll('[data-key]') ?? []], sig = els.map(el => el.dataset.key).join()
+    if (sig === prev.current.sig) return
+    const at = new Map(els.map(el => [el.dataset.key, [el.offsetLeft, el.offsetTop]])), css = getComputedStyle(document.documentElement)
+    const timing = { duration: parseFloat(css.getPropertyValue('--dur-flow')), easing: css.getPropertyValue('--ease-flow') }
+    for (const el of els) {
+      const [x, y] = at.get(el.dataset.key), old = prev.current.at.get(el.dataset.key)
+      if (old && (old[0] !== x || old[1] !== y)) el.animate([{ transform: `translate(${old[0] - x}px, ${old[1] - y}px)` }, { transform: 'none' }], timing)
     }
-    rects.current = next
+    prev.current = { sig, at }
   })
 }
 
@@ -125,9 +128,10 @@ function preview(list, keys) {
 const tabItem = id => { const t = liveTab(id); return { id, url: t.url, title: t.title } }
 
 /** The sidebar: window controls, URL field, favourites, swipeable space pages and the space bar. */
-function Sidebar({ floating }) {
-  const t = activeTab(), wv = webviewOf(t), web = /^https?:/.test(t?.url)
-  return html`<aside class="n-sidebar">
+function Sidebar() {
+  const t = activeTab(), wv = webviewOf(t), web = /^https?:/.test(t?.url), floating = S.hidden && ui.floated
+  return html`<aside class=${cls('n-sidebar', S.hidden && !ui.peek && 'hidden', floating && 'float')}
+      onMouseEnter=${() => S.hidden && (inPeek = true, peek(true))} onMouseLeave=${() => S.hidden && (inPeek = false, peek(false))}>
     <div class="n-head">
       <div class="n-lights">${[
         ['#ff5f57', Icon.close, () => chrome.windows.remove(WID)],
@@ -148,15 +152,16 @@ function Sidebar({ floating }) {
     <${Favorites}/>
     <${Pages}/>
     <${Footer}/>
-    ${!floating && html`<div class="n-resize" onPointerDown=${resize}/>`}
+    ${!S.hidden && html`<div class="n-resize" onPointerDown=${resize}/>`}
   </aside>`
 }
 
 /** The favourites grid (global across spaces), up to four tiles per row. */
 /** Drags the sidebar's right edge: the sidebar and the page's left edge follow live (direct writes), then the width persists. */
 function resize(e) {
-  const aside = e.target.parentNode.style, main = document.getElementById('main').style
-  track(e, m => { S.width = clamp(m.clientX, 200, 480); aside.width = main.paddingLeft = `${S.width}px` }, () => { aside.removeProperty('width'); main.removeProperty('padding-left'); save() })
+  const aside = e.target.parentNode.style, main = document.getElementById('main').style, root = document.documentElement.classList
+  root.add('n-live')
+  track(e, m => { S.width = clamp(m.clientX, 200, 480); aside.width = main.paddingLeft = `${S.width}px` }, () => { root.remove('n-live'); aside.removeProperty('width'); main.removeProperty('padding-left'); save() })
 }
 
 function Favorites() {
@@ -240,7 +245,7 @@ function swipe(e) {
   const other = S.spaces[g.i - Math.sign(g.x)]
   g.strip.classList.remove('settle')
   g.strip.style.transform = `translateX(calc(${-100 * g.i}% + ${g.x}px))`
-  document.documentElement.classList.add('n-swiping')
+  document.documentElement.classList.add('n-live')
   // Only the two consumers of the frame colour (window background, page-corner masks) are written: no inherited-variable recalc.
   const bg = other ? `color-mix(in srgb, ${(g[other.id] ??= themeVars(other)['--n-bg'])} ${Math.abs(g.x) / g.w * 100}%, ${g.bg})` : g.bg
   g.app.backgroundColor = bg
@@ -249,7 +254,7 @@ function swipe(e) {
   swipeTimer = setTimeout(() => {
     swipe0 = null
     g.strip.classList.add('settle')
-    document.documentElement.classList.remove('n-swiping')
+    document.documentElement.classList.remove('n-live')
     const next = Math.abs(g.x) > g.w * .25 && other, unset = () => { g.app.removeProperty('background-color'); g.stack.removeProperty('--browserBackgroundColor') }
     if (!next) {
       unset()
@@ -324,7 +329,7 @@ function FolderRow({ item, list, index }) {
       ${title(item.id, item.title, v => { item.title = v; save() })}
       ${rowButtons(() => entries)}
     </div>
-    ${item.open && html`<div class="n-children"><${Tree} list=${item.children}/></div>`}
+    <div class="n-children"><${Tree} list=${item.children}/></div>
   </div>`
 }
 

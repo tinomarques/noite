@@ -26,7 +26,7 @@ function stepTab(d) {
 }
 
 /** Hides or shows the sidebar (the page card then fills the window). */
-const toggleSidebar = () => { S.hidden = !S.hidden; ui.peek = false; save() }
+const toggleSidebar = () => { S.hidden = !S.hidden; ui.peek = ui.floated = false; save() }
 
 let peekTimer, inPeek = false
 /**
@@ -37,7 +37,7 @@ let peekTimer, inPeek = false
  */
 function peek(open, now) {
   clearTimeout(peekTimer)
-  if (open) return ui.peek || setUi({ peek: true })
+  if (open) return ui.peek || setUi({ peek: true, floated: true })
   peekTimer = setTimeout(() => ui.menu || drag.key != null || inPeek || setUi({ peek: false }), now ? 0 : TIMING.grace)
 }
 
@@ -98,15 +98,15 @@ function App() {
     root.setProperty('--n-w', S.hidden ? 'var(--sp-card)' : `${S.width}px`)
     root.setProperty('--n-sw', `${S.width}px`)
   }, [S.hidden, S.width])
-  const t = activeTab(), ts = t && tabSpace(t), d = ui.dialog, dsp = d && S.spaces.find(s => s.id === d.id)
+  const t = activeTab(), ts = t && tabSpace(t), d = ui.dialog, dsp = d && S.spaces.find(s => s.id === d.id), prompt = dsp && d.kind !== 'theme'
   return html`
-    ${!S.hidden && html`<${Sidebar}/>`}
-    ${S.hidden && html`<div class="n-edge" onMouseEnter=${() => peek(true)} onDragEnter=${() => peek(true)}/>
-      ${ui.peek && html`<div class="n-catch" onMouseEnter=${() => peek(false)} onMouseDown=${() => peek(false, true)} onWheel=${() => peek(false, true)}/>`}
-      <div class=${cls('n-peek', ui.peek && 'open')} onMouseEnter=${() => { inPeek = true; peek(true) }} onMouseLeave=${() => { inPeek = false; peek(false) }}><${Sidebar} floating/></div>`}
+    ${S.hidden && html`<div class="n-edge" onMouseEnter=${() => peek(true)} onDragEnter=${() => peek(true)}/>`}
+    ${S.hidden && ui.peek && html`<div class="n-catch" onMouseEnter=${() => peek(false)} onMouseDown=${() => peek(false, true)} onWheel=${() => peek(false, true)}/>`}
+    <${Sidebar}/>
     ${ui.archive ? html`<${ArchiveView}/>` : (!t || (ts !== S.space && ts !== null)) && html`<div class="n-empty"/>`}
+    <div class=${cls('n-scrim', (ui.palette || prompt) && 'on')} onMouseDown=${() => setUi({ palette: null, dialog: null })}/>
     ${ui.palette && html`<${Palette} key=${ui.palette.mode} ...${ui.palette}/>`}
-    ${dsp && (d.kind === 'theme' ? html`<${ThemeEditor} sp=${dsp}/>` : html`<${Prompt} key=${d.kind} kind=${d.kind} sp=${dsp}/>`)}
+    ${dsp && (prompt ? html`<${Prompt} key=${d.kind} kind=${d.kind} sp=${dsp}/>` : html`<${ThemeEditor} sp=${dsp}/>`)}
     ${ui.toast && html`<div class="n-toast">${ui.toast}</div>`}
     <${Tooltip}/>`
 }
