@@ -52,7 +52,7 @@ function menu(e, entries, anchor) {
     windowId: WID, documentId: -1, forceViews: false, origin: anchor ? 'topLeft' : 'pointer', icons: [],
     rect: { x: Math.round(r.x), y: Math.round(r.y + r.height), width: 0, height: 0 },
     children: entries.map((x, id) => x === '-' ? { separator: {} } : { item: { id, name: x[0], type: x.length > 2 ? 'checkbox' : 'command', checked: !!x[2], enabled: true } }),
-  })
+  }, () => chrome.runtime.lastError && onClose())
 }
 
 /** Favicon with a globe fallback for missing or broken icons. */

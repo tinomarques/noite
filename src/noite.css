@@ -115,7 +115,7 @@
   /* Hidden sidebar: hover the left edge to float it over the page. */
   .n-edge, .n-catch, .n-peek { -webkit-app-region: no-drag; }
   .n-edge { position: fixed; z-index: 11; inset: 0 auto 0 0; width: 10px; }
-  .n-catch { position: fixed; z-index: 11; inset: 0; }
+  .n-catch { position: fixed; z-index: 11; inset: 0 auto 0 calc(6px + var(--n-sw)); width: 72px; }
   .n-peek { position: fixed; z-index: 12; inset: 6px auto 6px 6px; width: var(--n-sw); border-radius: 10px; background: var(--n-bg-img), var(--n-bg); overflow: hidden;
     box-shadow: 0 0 0 .5px rgba(0, 0, 0, .12), 0 10px 40px rgba(0, 0, 0, .25); transform: translateX(calc(-100% - 12px)); visibility: hidden;
     transition: transform .26s cubic-bezier(.4, 0, 1, 1), visibility 0s .26s; }

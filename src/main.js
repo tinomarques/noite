@@ -32,8 +32,8 @@ let peekTimer, inPeek = false
 /**
  * Arc's hidden-sidebar peek: touching the window's left edge slides the sidebar in over the page at once; moving off it
  * slides it away after a short grace period (re-entering cancels), but never while the pointer is on it, one of its
- * menus is open or a row is being dragged. Pages swallow pointer events, so while open a transparent catcher covers
- * them to notice the pointer leaving; a click or scroll there closes at once.
+ * menus is open or a row is being dragged. Pages can swallow the pointer's exit, so a transparent band beside the open
+ * sidebar also notices it leaving (clicks elsewhere still reach the page).
  */
 function peek(open, now) {
   clearTimeout(peekTimer)
@@ -128,7 +128,6 @@ async function main() {
   core.noiteWindows.add(WID)
   wp.setControlButtonsPosition(WID, 'hidden')
   cleanups.push(() => { core.noiteWindows.delete(WID); wp.setControlButtonsPosition(WID, 'mediumPadding') })
-  cleanups.push(() => core.noitePlacers.delete(WID))
   await load()
   watchTabs()
   refresh()

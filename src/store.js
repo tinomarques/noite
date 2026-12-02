@@ -253,7 +253,7 @@ function watchTabs() {
     if (windowId !== WID) return
     const prev = activeId, t = liveTab(tabId), s = t && tabSpace(t)
     activeId = tabId
-    if (s && s !== S.space && await chrome.tabs.get(prev).then(() => true, () => false)) S.space = s, persist()
+    if (s && s !== S.space && (prev == null || await chrome.tabs.get(prev).then(() => true, () => false))) S.space = s, persist()
   })
   on(chrome.tabs.onRemoved, (id, { isWindowClosing }) => {
     const c = closing.get(id), t = c?.t ?? liveTab(id), thumb = c?.thumb ?? t?.ext.thumbnail
@@ -266,8 +266,8 @@ function watchTabs() {
   })
   on(chrome.storage.onChanged, ({ noite, 'noite-archive': arch }) => {
     if (arch?.newValue && arch.newValue.by !== WID) archived = arch.newValue.list, emit()
-    if (noite?.newValue && noite.newValue.by !== WID) S = noite.newValue, emit()
+    // While our own write is queued, ours wins (last writer), so adopting would only drop this window's pending edit.
+    if (noite?.newValue && noite.newValue.by !== WID && !saveTimer) S = noite.newValue, emit()
   })
   on(darkQuery, emit)
-  chrome.tabs.query({ active: true, windowId: WID }).then(([t]) => activeId = t.id)
 }
