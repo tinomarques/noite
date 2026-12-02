@@ -395,11 +395,11 @@ const title = (id, text, commit) => ui.renaming === id
   ? html`<${Rename} value=${text} onDone=${v => { ui.renaming = null; v ? commit(v) : emit() }}/>`
   : html`<span class="n-title">${text}</span>`
 
-/** Trailing buttons shown on hover (an empty title keeps the row's native title tooltip off them): audio toggle (when playing), "…" (the row's lazily built menu) and close/unload for live tab `t`. */
+/** Trailing buttons shown on hover: audio toggle (when playing), "…" (the row's lazily built menu) and close/unload for live tab `t`. */
 const rowButtons = (entries, t, pinned) => html`
-  ${t?.audible && html`<button class="n-audio" title="" onClick=${e => { e.stopPropagation(); chrome.tabs.update(t.id, { muted: !t.mutedInfo.muted }) }}>${t.mutedInfo.muted ? Icon.muted : Icon.audio}</button>`}
-  <button class="n-more" title="" data-tip="More" onClick=${e => menu(e, entries(), e.currentTarget)}>${Icon.more}</button>
-  ${t && html`<button class="n-close" title="" data-tip=${pinned ? 'Close and Keep Pinned' : 'Archive this tab'} data-keys="⌘ W" onClick=${e => { e.stopPropagation(); close(t) }}>${pinned ? Icon.minus : Icon.close}</button>`}`
+  ${t?.audible && html`<button class="n-audio" onClick=${e => { e.stopPropagation(); chrome.tabs.update(t.id, { muted: !t.mutedInfo.muted }) }}>${t.mutedInfo.muted ? Icon.muted : Icon.audio}</button>`}
+  <button class="n-more" data-tip="More" onClick=${e => menu(e, entries(), e.currentTarget)}>${Icon.more}</button>
+  ${t && html`<button class="n-close" data-tip=${pinned ? 'Close and Keep Pinned' : 'Archive this tab'} data-keys="⌘ W" onClick=${e => { e.stopPropagation(); close(t) }}>${pinned ? Icon.minus : Icon.close}</button>`}`
 
 /** A pinned folder row and its children (revealed while open). */
 function FolderRow({ item, list, index }) {
@@ -419,10 +419,10 @@ function FolderRow({ item, list, index }) {
 function ItemRow({ item, list, index }) {
   const t = liveTab(item.id), moved = t && t.url !== item.url
   return html`<div data-key=${item.id} class=${cls('n-row', t?.active && 'active', !t && 'unloaded', drag.key === item.id && 'dragging')}
-      title=${ui.renaming === item.id ? null : t?.title ?? item.title}
+      data-tip=${ui.renaming === item.id ? null : t?.title ?? item.title} data-sub="Double-click to rename"
       onClick=${() => openItem(item)} onAuxClick=${e => e.button === 1 && t && close(t)} onDblClick=${rename(item.id)}
       onContextMenu=${e => menu(e, itemMenu(item))} ...${draggable(item.id)}>
-    <span class="n-icon" title=${moved ? '' : null} data-tip=${moved ? 'Back to Pinned URL' : null} onClick=${moved ? e => { e.stopPropagation(); chrome.tabs.update(t.id, { url: item.url }) } : null}>
+    <span class="n-icon" data-tip=${moved ? 'Back to Pinned URL' : null} onClick=${moved ? e => { e.stopPropagation(); chrome.tabs.update(t.id, { url: item.url }) } : null}>
       ${moved && html`<span class="n-reset">${Icon.back}</span>`}<${Favicon} src=${t?.favIconUrl || favicon(item.url)}/>
     </span>
     ${moved && html`<span class="n-slash">/</span>`}
@@ -434,7 +434,7 @@ function ItemRow({ item, list, index }) {
 /** An unpinned tab row. */
 function TabRow({ id, index }) {
   const t = liveTab(id)
-  return html`<div data-key=${id} class=${cls('n-row', t.active && 'active', drag.key === id && 'dragging')} title=${ui.renaming === id ? null : t.title}
+  return html`<div data-key=${id} class=${cls('n-row', t.active && 'active', drag.key === id && 'dragging')} data-tip=${ui.renaming === id ? null : t.title} data-sub="Double-click to rename"
       onClick=${() => activate(t)} onAuxClick=${e => e.button === 1 && close(t)} onDblClick=${rename(id)}
       onContextMenu=${e => menu(e, tabMenu(t))} ...${draggable(id)}>
     <span class="n-icon"><${Favicon} src=${t.favIconUrl}/></span>
@@ -449,7 +449,7 @@ function SplitRow({ ids }) {
   return html`<div data-key=${ids[0]} class=${cls('n-split', list.some(t => t.active) && 'active')}>
     ${list.map(t => html`<div class=${cls('n-pane', t.active && 'focused')} title=${t.title} onClick=${() => activate(t)} onContextMenu=${e => menu(e, tabMenu(t))}>
       <span class="n-icon"><${Favicon} src=${t.favIconUrl}/></span><span class="n-title">${t.title}</span>
-      <button class="n-close" title="" data-tip="Close Split Pane" onClick=${e => { e.stopPropagation(); close(t) }}>${Icon.close}</button>
+      <button class="n-close" data-tip="Close Split Pane" onClick=${e => { e.stopPropagation(); close(t) }}>${Icon.close}</button>
     </div>`)}
   </div>`
 }

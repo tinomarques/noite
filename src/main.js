@@ -90,7 +90,8 @@ let core
 
 /**
  * Arc-style tooltip: after a short hover on any [data-tip], a dark pill with optional key-caps, placed where the pointer
- * rests (right of and below it, mirrored at the window's edges). Page titles and URLs use the native tooltip, as in Arc.
+ * rests (right of and below it, mirrored at the window's edges). Tab rows ([data-sub]) get Arc's two-line box (title,
+ * hint) after a longer rest; other page titles and URLs use the native tooltip, as in Arc.
  */
 function Tooltip() {
   const [tip, setTip] = useState(null), ref = useRef()
@@ -106,19 +107,20 @@ function Tooltip() {
         if (el === cur) return
         hide()
         cur = el
-        if (el) timer = setTimeout(() => setTip({ el, x, y }), TIMING.tip)
+        if (el) timer = setTimeout(() => setTip({ el, x, y }), el.dataset.sub ? TIMING.rowTip : TIMING.tip)
       },
     })
   }, [])
   useLayoutEffect(() => {
     const r = ref.current?.getBoundingClientRect()
     if (r?.right > innerWidth - 6) ref.current.style.left = `${tip.x - 13 - r.width}px`
-    if (r?.bottom > innerHeight - 6) ref.current.style.top = `${tip.y - 18}px`
+    if (r?.bottom > innerHeight - 6) ref.current.style.top = `${tip.y - (tip.el.dataset.sub ? r.height + 4 : 18)}px`
   })
   if (!tip?.el.isConnected || !tip.el.dataset.tip) return null
-  return html`<div class="n-tip" ref=${ref} style=${{ left: tip.x + 13, top: tip.y + 18 }}>
-    <span>${tip.el.dataset.tip}</span><${Keys} keys=${tip.el.dataset.keys}/>
-  </div>`
+  const d = tip.el.dataset
+  return d.sub
+    ? html`<div class="n-tip sub" ref=${ref} style=${{ left: tip.x + 15, top: tip.y + 10 }}><b>${d.tip}</b><span>${d.sub}</span></div>`
+    : html`<div class="n-tip" ref=${ref} style=${{ left: tip.x + 13, top: tip.y + 18 }}><span>${d.tip}</span><${Keys} keys=${d.keys}/></div>`
 }
 
 /** Closes whatever the scrim covers for; a peeking sidebar then hides too unless the click landed on it. */
