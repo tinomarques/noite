@@ -120,7 +120,8 @@ function App() {
     const root = document.documentElement
     Object.entries(themeVars(sp)).forEach(([k, v]) => root.style.setProperty(k, v))
     root.classList.toggle('n-dark', dark)
-  }, [sp.colors, sp.intensity, sp.grain, dark])
+    root.classList.toggle('n-sys-dark', darkQuery.matches)
+  }, [sp.colors, sp.intensity, sp.grain, dark, darkQuery.matches])
   useLayoutEffect(() => {
     const root = document.documentElement.style
     root.setProperty('--n-w', S.hidden ? 'var(--sp-card)' : `${S.width}px`)
@@ -132,7 +133,7 @@ function App() {
     ${ui.peek && html`<div class="n-catch" onMouseEnter=${() => peek(false)} onMouseDown=${() => peek(false, true)} onWheel=${() => peek(false, true)}/>`}
     <${Sidebar}/>
     ${ui.archive ? html`<${ArchiveView}/>` : (!t || (ts !== S.space && ts !== null)) && html`<div class="n-empty"/>`}
-    <div class=${cls('n-scrim', (ui.palette || dsp || ui.exts || ui.popup) && 'catch', (ui.palette || prompt) && 'wash')} onMouseDown=${dismiss}/>
+    <div class=${cls('n-scrim', (ui.palette || dsp || ui.exts || ui.popup) && 'catch', prompt && 'wash')} onMouseDown=${dismiss}/>
     ${ui.palette && html`<${Palette} key=${ui.palette.mode} ...${ui.palette}/>`}
     ${dsp && (prompt ? html`<${Prompt} key=${d.kind} kind=${d.kind} sp=${dsp}/>` : html`<${ThemeEditor} sp=${dsp}/>`)}
     ${ui.exts && html`<${ExtMenu} rect=${ui.exts}/>`}

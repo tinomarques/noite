@@ -56,7 +56,9 @@
   /* Surfaces */
   :is(.n-palette, .n-prompt, .n-theme, .n-exts, .n-empty, .n-archive) { --text: #1d1d1f; --paper: #fff; background: var(--paper); color: var(--text); }
   :is(.n-empty, .n-archive) { --paper: #f6f6f5; }
-  .n-dark & :is(.n-palette, .n-prompt, .n-theme, .n-exts) { --text: #f2f2f2; --paper: #242426; }
+  /* Floating panels follow the system appearance (as Arc's native popovers do), not the space's. */
+  :is(.n-palette, .n-prompt, .n-theme, .n-exts) { --ink: 0, 0, 0; --paper: #fbfbfb; }
+  .n-sys-dark & :is(.n-palette, .n-prompt, .n-theme, .n-exts) { --ink: 255, 255, 255; --text: #f2f2f2; --paper: #161616; }
   .n-dark & :is(.n-empty, .n-archive) { --text: #f2f2f2; --paper: #1c1c1e; }
   :is(.n-pal-row.sel, .n-chip, .n-pbtn.primary) { --paper: var(--n-accent); }
   :is(.n-tip, .n-toast) { --paper: var(--n-tip); }
@@ -183,31 +185,32 @@
   /* Page-area surfaces: the blank card of an empty space, and the archive. */
   :is(.n-empty, .n-archive) { position: fixed; z-index: 5; inset: var(--sp-card) var(--sp-card) var(--sp-card) var(--n-w); border-radius: var(--r2); box-shadow: var(--sh-tile); }
 
-  /* Modals: one scrim catches outside clicks and, for the command bar and prompts, washes the window in the space colour (fading in and out); panels appear and vanish at once. */
+  /* Modals: one scrim catches outside clicks and, for prompts, washes the window in the space colour (fading in and out); panels appear and vanish at once. */
   .n-scrim { position: fixed; z-index: 100; inset: 0; -webkit-app-region: no-drag; background: color-mix(in srgb, var(--n-bg) 55%, transparent); opacity: 0; pointer-events: none; transition: opacity var(--dur-out); }
   .n-scrim.catch { pointer-events: auto; }
   .n-scrim.wash { opacity: 1; transition-duration: var(--dur-in); }
-  :is(.n-palette, .n-prompt, .n-theme, .n-exts) { position: fixed; z-index: 100; border-radius: 13px; corner-shape: var(--sq); box-shadow: var(--sh-panel); }
+  /* Panels are frosted glass with a hairline edge. */
+  :is(.n-palette, .n-prompt, .n-theme, .n-exts) { position: fixed; z-index: 100; border-radius: 13px; corner-shape: var(--sq); background: color-mix(in srgb, var(--paper) 85%, transparent); backdrop-filter: blur(30px) saturate(1.6); box-shadow: inset 0 0 0 1px rgba(var(--ink), var(--a4)), var(--sh-panel); }
 
-  .n-palette { left: 50%; top: 32%; width: min(768px, 90vw); translate: -50% 0; background: color-mix(in srgb, var(--n-accent) 4%, var(--paper)); overflow: hidden; }
+  .n-palette { left: 50%; top: 32%; width: min(768px, 90vw); translate: -50% 0; overflow: hidden; }
   .n-pal-input { display: flex; align-items: center; height: 68px; padding: 0 20px 0 24px; gap: 12px; }
-  .n-pal-input input { all: unset; flex: 1; min-width: 0; font-size: var(--fs5); color: inherit; caret-color: var(--n-accent); }
+  .n-pal-input input { all: unset; flex: 1; min-width: 0; font-size: var(--fs5); font-weight: 500; color: inherit; caret-color: var(--n-accent); }
   .n-pal-input input::placeholder { color: rgba(var(--ink), var(--a6)); }
   .n-pal-glyph { display: flex; color: rgba(var(--ink), var(--a8)); }
   .n-pal-hint { display: flex; align-items: center; gap: 6px; color: rgba(var(--ink), var(--a7)); font-size: var(--fs2); font-weight: 500; white-space: nowrap; }
   .n-chip { font-weight: 600; font-size: var(--fs4); padding: 4px 11px; border-radius: var(--pill); margin-right: -2px; }
-  .n-pal-rows { margin: 0 var(--sp-inset); padding: var(--sp-inset) 0; border-top: .5px solid color-mix(in srgb, var(--n-accent) 25%, rgba(var(--ink), var(--a4))); }
+  .n-pal-rows { margin: 0 var(--sp-inset); padding: var(--sp-inset) 0; border-top: .5px solid rgba(var(--ink), var(--a1)); }
   .n-pal-row { height: 45px; margin-bottom: 5px; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 14px; border-radius: var(--r3); font-size: var(--fs3); }
   .n-pal-row:last-child { margin-bottom: 0; }
   .n-pal-icon { width: var(--icon); display: flex; justify-content: center; color: rgba(var(--ink), var(--a8)); }
-  .n-pal-icon.tile { width: 26px; height: 26px; margin: 0 -5px; align-items: center; border-radius: var(--r2); font-size: var(--fs3); }
+  .n-pal-icon:is(.tile, .n-pal-row.sel *) { width: var(--btn-sm); height: var(--btn-sm); margin: 0 -4px; align-items: center; border-radius: var(--r2); font-size: var(--fs3); }
   :is(.n-pal-icon.tile, .n-pal-row > .n-keys kbd) { background: color-mix(in srgb, var(--n-accent) 14%, transparent); color: var(--n-accent); }
   .n-pal-row > .n-keys kbd { height: var(--btn-sm); padding: 0 7px; font-size: var(--fs1); }
-  .n-pal-row.sel .n-pal-icon.tile { background: rgba(var(--ink), var(--a10)); color: color-mix(in oklab, var(--paper) 60%, #000); }
+  .n-pal-row.sel .n-pal-icon { background: rgba(var(--ink), var(--a10)); color: color-mix(in oklab, var(--paper) 60%, #000); }
   .n-pal-row.sel > .n-keys kbd { background: rgba(var(--ink), var(--a5)); color: var(--text); }
   .n-pal-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
   :is(.n-pal-sub, .n-pal-switch) { color: rgba(var(--ink), var(--a7)); }
-  .n-pal-row.sel :is(.n-pal-sub, .n-pal-switch, .n-pal-icon) { color: rgba(var(--ink), var(--a10)); }
+  .n-pal-row.sel :is(.n-pal-sub, .n-pal-switch) { color: rgba(var(--ink), var(--a10)); }
   .n-pal-sub { font-weight: 400; }
   .n-pal-switch { display: flex; align-items: center; gap: var(--sp-inset); font-weight: 500; font-size: var(--fs2); white-space: nowrap; }
   .n-pal-switch kbd { width: var(--btn-sm); height: var(--btn-sm); }
@@ -232,7 +235,7 @@
   /* Theme editor */
   /* Extensions popover (Arc's site-controls popover, given over to extensions): pointing up at its button, a grid of tiles with pin badges. */
   .n-exts { translate: -50% 0; width: 234px; padding: 0 9px 9px; color: rgba(var(--ink), var(--a8));
-    &::before { content: ''; position: absolute; left: 50%; top: -5px; width: 12px; height: 12px; translate: -50% 0; rotate: 45deg; border-radius: 2px; background: var(--paper); }
+    &::before { content: ''; position: absolute; left: 50%; top: -5px; width: 12px; height: 12px; translate: -50% 0; rotate: 45deg; border-radius: 2px; background: color-mix(in srgb, var(--paper) 85%, transparent); backdrop-filter: blur(30px) saturate(1.6); clip-path: polygon(0 0, 100% 0, 0 100%); box-shadow: inset 1px 1px 0 rgba(var(--ink), var(--a4)); }
     h3 { all: unset; display: block; padding: 11px 2px 8px; font-size: var(--fs3); font-weight: 600; } }
   .n-ext-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-inset); }
   .n-ext { position: relative; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: var(--r3); corner-shape: var(--sq); background: rgba(var(--ink), var(--a2));

@@ -47,11 +47,13 @@ function Palette({ mode, arg }) {
   }, [q])
 
   const lq = q.trim().toLowerCase(), cmds = n => commands().filter(c => c.title.toLowerCase().includes(lq)).slice(0, n)
-  const switchRow = x => ({ icon: x.favIconUrl, title: x.title, switchTo: true, tab: x })
+  // Tabs in another space name it in place of "Switch to Tab".
+  const switchRow = x => ({ icon: x.favIconUrl, title: x.title, switchTo: tabSpace(x) && tabSpace(x) !== S.space ? S.spaces.find(s => s.id === tabSpace(x)).name : 'Switch to Tab', tab: x })
+  const recent = tabs.filter(x => !x.active).sort((a, b) => b.lastAccessed - a.lastAccessed).slice(0, 4).map(switchRow)
   const rows = actions ? cmds(7)
     : !lq ? [
-      ...tabs.filter(x => !x.active).sort((a, b) => b.lastAccessed - a.lastAccessed).slice(0, 2).map(switchRow),
-      ...top.filter(s => !tabs.some(x => x.url === s.url)).slice(0, 3).map(s => ({ icon: favicon(s.url), title: s.title, sub: host(s.url), url: s.url })),
+      ...recent,
+      ...top.filter(s => !tabs.some(x => x.url === s.url)).slice(0, 5 - recent.length).map(s => ({ icon: favicon(s.url), title: s.title, sub: host(s.url), url: s.url })),
     ] : [
       ...(mode !== 'url' ? tabs.filter(x => !x.active && `${x.title} ${x.url}`.toLowerCase().includes(lq)).slice(0, 2).map(switchRow) : []),
       ...matches.slice(0, 6).map(m => /search/.test(m.category)
@@ -78,13 +80,13 @@ function Palette({ mode, arg }) {
         ${actions && html`<span class="n-chip">Actions</span>`}
         <input ref=${input} value=${q} placeholder=${actions ? 'Search...' : 'Search or Enter URL...'} spellcheck="false"
           onInput=${e => { setQ(e.target.value); setSel(0) }} onKeyDown=${key}/>
-        ${!actions && html`<span class="n-pal-hint">Search Actions <kbd>Tab</kbd></span>`}
+        ${q && !actions && html`<span class="n-pal-hint">Search Actions <kbd>Tab</kbd></span>`}
       </div>
       ${rows.length > 0 && html`<div class="n-pal-rows">
         ${rows.map((r, i) => html`<div class=${cls('n-pal-row', i === sel && 'sel')} onMouseMove=${() => i !== sel && setSel(i)} onClick=${() => go(r)}>
           <span class=${cls('n-pal-icon', r.cmd && 'tile')}>${r.search ? Icon.search : r.cmd ? r.icon : html`<${Favicon} src=${r.icon}/>`}</span>
           <span class="n-pal-title">${r.title}${r.sub && html`<span class="n-pal-sub"> — ${r.sub}</span>`}</span>
-          ${r.switchTo && html`<span class="n-pal-switch">Switch to Tab <kbd>${Icon.arrow}</kbd></span>`}
+          ${r.switchTo && html`<span class="n-pal-switch">${r.switchTo} <kbd>${Icon.arrow}</kbd></span>`}
           <${Keys} keys=${r.keys} one/>
         </div>`)}
       </div>`}
