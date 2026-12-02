@@ -113,7 +113,7 @@ const tabSpace = t => t.meta.item ? itemSpace(t.meta.item) : t.meta.space
 const today = id => tabs.filter(t => !t.meta.item && t.meta.space === id).sort((a, b) => b.index - a.index)
 
 /** Opens a URL in a new, focused tab carrying our metadata from the start. */
-const create = (url, meta) => chrome.tabs.create({ url, active: true, vivExtData: JSON.stringify({ noite: meta }) })
+const create = (url, meta, active = true) => chrome.tabs.create({ url, active, vivExtData: JSON.stringify({ noite: meta }) })
 
 /** Opens a URL as the newest unpinned tab of the active space. */
 const newTab = url => create(url, { space: S.space })

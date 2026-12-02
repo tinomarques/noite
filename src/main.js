@@ -118,11 +118,11 @@ function Tooltip() {
   useLayoutEffect(() => {
     if (!ref.current) return
     const s = ref.current.style, sub = tip.el.dataset.sub
-    s.left = `${tip.x + (sub ? 15 : 13)}px`
-    s.top = `${tip.y + (sub ? 10 : 18)}px`
+    s.left = `${tip.x + (sub ? 15 : 9)}px`
+    s.top = `${tip.y + (sub ? 10 : 23.5)}px`
     const r = ref.current.getBoundingClientRect()
-    if (r.right > innerWidth - 6) s.left = `${tip.x - 13 - r.width}px`
-    if (r.bottom > innerHeight - 6) s.top = `${tip.y - (sub ? r.height + 4 : 18)}px`
+    if (r.right > innerWidth - 6) s.left = `${tip.x - 9 - r.width}px`
+    if (r.bottom > innerHeight - 6) s.top = `${tip.y - (sub ? r.height + 4 : 23.5)}px`
   })
   if (!tip?.el.isConnected || !tip.el.dataset.tip) return null
   const d = tip.el.dataset
