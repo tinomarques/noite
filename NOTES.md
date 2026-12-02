@@ -24,7 +24,9 @@ Arc stores per-space palettes in `~/Library/Application Support/Arc/StorableSide
 ## Vivaldi internals (8.3.4191.52)
 
 - `window.html` is just `<body>` + css-mods link; patching it needs macOS App Management permission.
-- Tiling: set `vivExtData.tiling = {id, layout:'row'|'column'|'grid', type:'selection', index}` on tabs via `chrome.tabs.update(id,{vivExtData})` → Vivaldi tiles them.
+- Tiling: set `vivExtData.tiling = {id, layout:'row'|'column'|'grid', type:'selection', index}` on tabs via `chrome.tabs.update(id,{vivExtData})` → Vivaldi tiles them
+  ('row' side by side, 'column' stacked). A layout change only applies under a new tiling id; tiles are `.tiled .tile` with
+  `.webpageview[data-id=<tabId>]` and a `webview[tab_id]` (which takes `executeScript`).
 - Shortcuts: `vivaldi.tabsPrivate.onKeyboardShortcut(windowId, combo, ...)`; bindings live in pref `vivaldi.actions` (`[{COMMAND_X:{shortcuts:[...]}}]`).
 - Omnibox: `vivaldi.omniboxPrivate.startOmnibox({query, preventInlineAutocomplete, clearStateBeforeSearching, fromSearchField, searchEngineGUID:'', focusType:'INTERACTION_DEFAULT', pageClassification:'OTHER'})` → `onOmniboxResultChanged` `{combinedResults:[{category, contents, description, destinationUrl, faviconUrl, ...}], done}`.
 - Traffic lights: `vivaldi.windowPrivate.setControlButtonsPosition(windowId, 'hidden'|'lightPadding'|'mediumPadding'|'heavyPadding'|'autohideHeavyPadding'|'native')`.
@@ -38,7 +40,7 @@ Arc stores per-space palettes in `~/Library/Application Support/Arc/StorableSide
   painted with `--browserBackgroundColor`/`--browserBlurredImage`) plus a `::before` border (`--colorBorder`, `--radius`).
 - Pointer events over a page go to the page: the UI document gets no mousemove/mouseleave there and `:hover` goes stale.
 - `#browser.isblurred` marks an unfocused window. Tile headers are `.mosaic-tile`; tiles sit in a `.tiled` grid.
-- `vivExtData` merges top-level keys on `tabs.update`, is accepted by `tabs.create`, and its changes fire `onUpdated` with
+- `vivExtData` merges top-level keys on `tabs.update` (clear a key by setting it to `null`; omitting it keeps the old value), is accepted by `tabs.create`, and its changes fire `onUpdated` with
   `changeInfo.vivExtData`. `vivaldi.thumbnails.captureTab(id, {...})` resolves to a JPEG data URL.
 - Extensions: `vivaldi.extensionActionUtils.getToolbarExtensions(cb)` lists every extension's action state (`id`, `tabId`
   -1 for defaults or a tab's override, `name`, `enabled`, `badgeIcon` data URL — blank while disabled, so use

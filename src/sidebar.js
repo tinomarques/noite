@@ -32,10 +32,10 @@ function track(e, f, up) {
   el.onpointerup = () => { el.onpointermove = null; root.remove('n-live'); up() }
 }
 
-/** Returns Arc's short URL label: the host without "www.", or the full URL for non-web pages. */
+/** Returns Arc's short URL label: the host without "www.", or the URL as it is for non-web pages (and mid-load, unparsable ones). */
 const host = url => {
-  const u = new URL(url)
-  return /^https?:$/.test(u.protocol) ? u.hostname.replace(/^www\./, '') : url
+  const u = URL.parse(url)
+  return u && /^https?:$/.test(u.protocol) ? u.hostname.replace(/^www\./, '') : url
 }
 
 let toastTimer

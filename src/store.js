@@ -265,7 +265,8 @@ async function addSplit(t, n, side) {
 /** Removes a tab from its split; a split left with one tab is dissolved. */
 async function unsplit(t) {
   const rest = tabs.filter(x => x.ext.tiling?.id === t.ext.tiling.id && x !== t)
-  await Promise.all([t, ...(rest.length === 1 ? rest : [])].map(x => setExt(x.id, e => delete e.tiling)))
+  // vivExtData merges top-level keys, so a key is cleared by setting it to null (deleting it would keep the stored one).
+  await Promise.all([t, ...(rest.length === 1 ? rest : [])].map(x => setExt(x.id, e => e.tiling = null)))
 }
 
 /** Wires Vivaldi's tab events: activating a tab follows its space; closed unpinned tabs are archived; other windows' writes are adopted. */

@@ -49,13 +49,15 @@ function Palette({ mode, arg, side }) {
   const lq = q.trim().toLowerCase(), cmds = n => commands().filter(c => c.title.toLowerCase().includes(lq)).slice(0, n)
   // Tabs in another space name it in place of "Switch to Tab".
   const switchRow = x => ({ icon: x.favIconUrl, title: x.title, switchTo: tabSpace(x) && tabSpace(x) !== S.space ? S.spaces.find(s => s.id === tabSpace(x)).name : 'Switch to Tab', tab: x })
-  const recent = tabs.filter(x => !x.active).sort((a, b) => b.lastAccessed - a.lastAccessed).slice(0, 4).map(switchRow)
+  // Tabs to offer: not the current one, nor (when picking a split partner) one already in that split.
+  const others = tabs.filter(x => !x.active && !(mode === 'split' && x.ext.tiling && x.ext.tiling.id === arg.ext.tiling?.id))
+  const recent = others.slice().sort((a, b) => b.lastAccessed - a.lastAccessed).slice(0, 4).map(switchRow)
   const rows = actions ? cmds(7)
     : !lq ? [
       ...recent,
       ...top.filter(s => !tabs.some(x => x.url === s.url)).slice(0, 5 - recent.length).map(s => ({ icon: favicon(s.url), title: s.title, sub: host(s.url), url: s.url })),
     ] : [
-      ...(mode !== 'url' ? tabs.filter(x => !x.active && `${x.title} ${x.url}`.toLowerCase().includes(lq)).slice(0, 2).map(switchRow) : []),
+      ...(mode !== 'url' ? others.filter(x => `${x.title} ${x.url}`.toLowerCase().includes(lq)).slice(0, 2).map(switchRow) : []),
       ...matches.slice(0, 6).map(m => /search/.test(m.category)
         ? { search: true, title: m.contents, url: m.destinationUrl }
         : { icon: m.faviconUrl, title: m.description || m.contents, sub: host(m.destinationUrl), url: m.destinationUrl }),

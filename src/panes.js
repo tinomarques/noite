@@ -11,9 +11,9 @@ function readPaneColor(t) {
 
 /** Moves a pane to its neighbour's place in the split (d = -1 left, 1 right). */
 function movePane(panes, t, d) {
-  const o = panes[panes.indexOf(t) + d]
-  setExt(t.id, e => e.tiling.index = o.ext.tiling.index)
-  setExt(o.id, e => e.tiling.index = t.ext.tiling.index)
+  const o = panes[panes.indexOf(t) + d], [a, b] = [t.ext.tiling.index, o.ext.tiling.index]
+  setExt(t.id, e => e.tiling.index = b)
+  setExt(o.id, e => e.tiling.index = a)
 }
 
 /**
@@ -51,7 +51,7 @@ function PaneHeads() {
             ['Move Left', () => movePane(panes, p, -1), null, i > 0], ['Move Right', () => movePane(panes, p, 1), null, i < panes.length - 1], '-',
             ['Add Right Split', () => openPalette('split', p, 'right')], ['Add Left Split', () => openPalette('split', p, 'left')], '-',
             ['Separate Tab from Split', () => unsplit(p)],
-            [layout === 'row' ? 'Convert to Vertical Split View' : 'Convert to Horizontal Split View', () => panes.forEach(x => setExt(x.id, e => e.tiling.layout = layout === 'row' ? 'column' : 'row'))],
+            [layout === 'row' ? 'Convert to Vertical Split View' : 'Convert to Horizontal Split View', () => { const id = uid(); panes.forEach(x => setExt(x.id, e => e.tiling = { ...e.tiling, id, layout: layout === 'row' ? 'column' : 'row' })) }],
           ], e.currentTarget)}>${Icon.split}</button>`}
           <button class="n-btn n-pane-close" onClick=${e => { e.stopPropagation(); close(p) }}>${Icon.close}</button>
         </span>
