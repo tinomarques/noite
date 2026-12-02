@@ -8,7 +8,7 @@
 /* Every page (and every pane of a split) is a floating card. */
 #browser .webpageview { border-radius: 6px; corner-shape: superellipse(1.4); overflow: hidden; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .1), 0 1px 3px rgba(0, 0, 0, .1); }
 #browser #webpage-stack .tiled { gap: 10px; }
-#browser .mosaic-tile { display: none !important; }
+#browser .mosaic-tile, #browser .webpageview::before { display: none !important; }
 #browser .tile .SlideBar { opacity: 0; }
 
 #noite { --sq: superellipse(1.4); font: 13px/1.25 -apple-system, BlinkMacSystemFont, sans-serif; color: var(--n-title); -webkit-font-smoothing: antialiased; }

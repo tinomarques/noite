@@ -28,12 +28,17 @@ function stepTab(d) {
 /** Hides or shows the sidebar (the page card then fills the window). */
 const toggleSidebar = () => { S.hidden = !S.hidden; ui.peek = false; save() }
 
-/** Takes over the Vivaldi prefs we depend on: new tabs append (today lists newest = last), and our shortcuts reach us unhandled. */
+/**
+ * Takes over the Vivaldi prefs we depend on: new tabs append (today lists newest = last), and our shortcuts reach us
+ * unhandled. Writes go through the core document, where Vivaldi's pref store lives (from window.html they never land).
+ */
 async function claimPrefs() {
-  vivaldi.prefs.set({ path: 'vivaldi.tabs.new_placement', value: 'alwayslast' })
-  const { value } = await vivaldi.prefs.get('vivaldi.actions')
-  const actions = value.map(group => Object.fromEntries(Object.entries(group).map(([cmd, a]) => [cmd, { ...a, shortcuts: a.shortcuts.filter(k => !KEYS[k]) }])))
-  if (JSON.stringify(actions) !== JSON.stringify(value)) await vivaldi.prefs.set({ path: 'vivaldi.actions', value: actions })
+  const { prefs } = core.vivaldi
+  prefs.set({ path: 'vivaldi.tabs.new_placement', value: 'alwayslast' })
+  const { value } = await prefs.get('vivaldi.actions')
+  // Some actions only have mouse gestures (no `shortcuts`).
+  const actions = value.map(group => Object.fromEntries(Object.entries(group).map(([cmd, a]) => [cmd, a.shortcuts ? { ...a, shortcuts: a.shortcuts.filter(k => !KEYS[k]) } : a])))
+  if (JSON.stringify(actions) !== JSON.stringify(value)) await prefs.set({ path: 'vivaldi.actions', value: actions })
   on(vivaldi.tabsPrivate.onKeyboardShortcut, (wid, combo) => wid === WID && KEYS[combo.toLowerCase()]?.())
 }
 
