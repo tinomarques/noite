@@ -119,6 +119,11 @@ function Sidebar({ floating }) {
   const t = activeTab(), wv = t && document.getElementById('webview-container').querySelector(`webview[tab_id="${t.id}"]`), web = /^https?:/.test(t?.url)
   return html`<aside class="n-sidebar">
     <div class="n-head">
+      <div class=${cls('n-lights', ui.focused && 'focused')}>
+        <button class="n-light close" onClick=${() => chrome.windows.remove(WID)}>${Icon.lightClose}</button>
+        <button class="n-light min" onClick=${() => chrome.windows.update(WID, { state: 'minimized' })}>${Icon.lightMin}</button>
+        <button class="n-light zoom" onClick=${e => chrome.windows.get(WID).then(w => chrome.windows.update(WID, { state: w.state === 'normal' ? (e.altKey ? 'maximized' : 'fullscreen') : 'normal' }))}>${Icon.lightZoom}</button>
+      </div>
       <button class="n-btn n-toggle" data-tip="Toggle Sidebar" data-keys="⌘ S" onClick=${toggleSidebar}>${Icon.toggle}</button>
       <button class="n-btn" data-tip="Go Back" data-keys="⌘ [" disabled=${!wv?.canGoBack()} onClick=${() => chrome.tabs.goBack(t.id)}>${Icon.back}</button>
       <button class="n-btn" data-tip="Go Forward" data-keys="⌘ ]" disabled=${!wv?.canGoForward()} onClick=${() => chrome.tabs.goForward(t.id)}>${Icon.forward}</button>

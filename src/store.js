@@ -10,8 +10,8 @@ let archived = []
 let tabs = []
 /** Live tabs keyed by tab id and by the saved item they show (item ids are strings, tab ids numbers). */
 let byKey = new Map()
-/** Transient UI state: open palette/dialog (spaces by id), archive view, toast, hover peek, inline rename target. */
-const ui = { palette: null, dialog: null, archive: false, toast: null, peek: false, renaming: null }
+/** Transient UI state: open palette/dialog (spaces by id), archive view, toast, hover peek, inline rename target, window focus. */
+const ui = { palette: null, dialog: null, archive: false, toast: null, peek: false, renaming: null, focused: document.hasFocus() }
 const subs = new Set(), cleanups = [], darkQuery = matchMedia('(prefers-color-scheme: dark)')
 /** Tabs being closed by us: id → { t, auto, thumb }, so rows vanish at once and the archive entry keeps its details. */
 const closing = new Map()

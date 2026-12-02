@@ -45,8 +45,8 @@ async function claimPrefs() {
 /** Vivaldi's core document (main.html): it owns the window-button placement shared by every window. */
 let core
 
-/** Shows the macOS window buttons at Arc's spot while the sidebar is visible, hiding them otherwise. */
-const placeButtons = () => core.noiteNative(WID, S.hidden && !ui.peek ? 'hidden' : 'mediumPadding')
+/** Keeps the native macOS window buttons hidden: the sidebar draws its own at Arc's exact spot (Vivaldi only offers preset positions). */
+const placeButtons = () => core.noiteNative(WID, 'hidden')
 
 /** Arc-style tooltip: after a short hover on any [data-tip], a dark pill with optional key-caps and a subtitle. */
 function Tooltip() {
@@ -88,7 +88,6 @@ function App() {
     root.setProperty('--n-w', `${S.hidden ? 10 : S.width}px`)
     root.setProperty('--n-sw', `${S.width}px`)
   }, [S.hidden, S.width])
-  useLayoutEffect(() => { placeButtons() }, [S.hidden, ui.peek])
   const t = activeTab(), ts = t && tabSpace(t), d = ui.dialog, dsp = d && S.spaces.find(s => s.id === d.id)
   return html`
     ${!S.hidden && html`<${Sidebar}/>`}
@@ -116,6 +115,8 @@ async function main() {
     wp.setControlButtonsPosition = (id, ...rest) => core.noitePlacers.has(id) ? core.noitePlacers.get(id)() : core.noiteNative(id, ...rest)
   }
   core.noitePlacers.set(WID, placeButtons)
+  placeButtons()
+  on(chrome.windows.onFocusChanged, id => setUi({ focused: id === WID }))
   cleanups.push(() => core.noitePlacers.delete(WID))
   await load()
   watchTabs()

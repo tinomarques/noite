@@ -23,8 +23,16 @@
   .n-sidebar { position: fixed; z-index: 10; inset: 0 auto 0 0; width: var(--n-sw); display: flex; flex-direction: column; user-select: none; -webkit-app-region: drag; }
   .n-sidebar :is(button, .n-url, .n-fav, .n-row, .n-split, .n-pages, input) { -webkit-app-region: no-drag; }
   .n-resize { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize; -webkit-app-region: no-drag; }
-  .n-head { flex: none; height: 46px; display: flex; align-items: flex-start; padding: 5.75px 7px 0 78px; }
-  .n-head .n-btn:nth-child(2) { margin-left: auto; }
+  .n-head { flex: none; height: 46px; display: flex; align-items: flex-start; padding: 8.25px 7px 0 78px; position: relative; }
+  .n-lights { position: absolute; left: 13.75px; top: 17.5px; display: flex; gap: 11px; }
+  .n-light { width: 12px; height: 12px; border-radius: 50%; background: rgba(var(--n-ink), .1); color: transparent; }
+  .n-lights:is(.focused, :hover) .n-light { box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .12); }
+  .n-lights:is(.focused, :hover) .close { background: #ff5f57; }
+  .n-lights:is(.focused, :hover) .min { background: #febc2e; }
+  .n-lights:is(.focused, :hover) .zoom { background: #28c840; }
+  .n-lights:hover .n-light { color: rgba(0, 0, 0, .55); }
+  .n-light:active { filter: brightness(.85); }
+  .n-toggle + .n-btn { margin-left: auto; }
   .n-btn { width: 30px; height: 30px; margin-left: 4px; border-radius: 6px; color: rgba(var(--n-ink), .57); }
   .n-head .n-toggle { margin-left: 0; }
   .n-btn:hover:not([disabled]), .n-btn.on { background: rgba(var(--n-ink), .06); }
