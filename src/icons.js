@@ -1,33 +1,38 @@
 const { html, render, useState, useEffect, useLayoutEffect, useRef, useReducer } = htmPreact
-const stroke = { fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }
+/** A Lucide icon (ISC licence) drawn `size` points square with the same on-screen stroke as every other (Arc's SF Symbols measure ≈1.55pt). */
+const lucide = (size, body, fill = 'none') => html`<svg width=${size} height=${size} viewBox="0 0 24 24" fill=${fill} stroke="currentColor" stroke-width=${1.55 * 24 / size} stroke-linecap="round" stroke-linejoin="round" dangerouslySetInnerHTML=${{ __html: body }}/>`
 
-/** Original line icons, sized in points to match Arc's glyph boxes. */
+/** The window-control glyphs (drawn inside the traffic lights, as macOS does). */
+const light = body => html`<svg width="9" height="9" viewBox="0 0 9 9" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" dangerouslySetInnerHTML=${{ __html: body }}/>`
+
+/** The icon set, each sized so its drawn extent matches the glyph Arc shows in that place. */
 const Icon = {
-  toggle: html`<svg width="18" height="14.5" viewBox="0 0 18 14.5" ...${stroke}><rect x=".75" y=".75" width="16.5" height="13" rx="3.25"/><path d="M6.5 .75v13M3 4.25h1.25M3 6.75h1.25"/></svg>`,
-  back: html`<svg width="14.5" height="11.5" viewBox="0 0 14.5 11.5" ...${stroke}><path d="M13.75 5.75H.75M5.5 1 .75 5.75 5.5 10.5"/></svg>`,
-  restore: html`<svg width="11.65" height="11" viewBox="0 0 11.65 11" ...${stroke} stroke-width="1.3"><path d="M3.65 .65 .65 3.65l3 3M.65 3.65h7a3.35 3.35 0 0 1 0 6.7h-2"/></svg>`,
-  forward: html`<svg width="14.5" height="11.5" viewBox="0 0 14.5 11.5" ...${stroke}><path d="M.75 5.75h13M9 1l4.75 4.75L9 10.5"/></svg>`,
-  reload: html`<svg width="13.5" height="16.5" viewBox="0 0 13.5 16.5" ...${stroke}><path d="M9.6 4.28A6 6 0 1 0 12.75 9.68M6.5 .93l3.4 3.2-3.4 3.2"/></svg>`,
-  plus: html`<svg width="11.5" height="11.5" viewBox="0 0 11.5 11.5" ...${stroke}><path d="M5.75 .75v10M.75 5.75h10"/></svg>`,
-  chevron: html`<svg width="6" height="10.5" viewBox="0 0 6 10.5" ...${stroke}><path d="M.9.9l4.35 4.35L.9 9.6"/></svg>`,
-  close: html`<svg width="9" height="9" viewBox="0 0 9 9" ...${stroke}><path d="M1 1l7 7M8 1 1 8"/></svg>`,
-  minus: html`<svg width="10" height="2" viewBox="0 0 10 2" ...${stroke}><path d="M1 1h8"/></svg>`,
-  library: html`<svg width="17" height="16" viewBox="0 0 17 16" ...${stroke}><rect x=".75" y=".75" width="15.5" height="4.5" rx="1.5"/><path d="M2 5.25v8a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-8M6.5 8.5h4"/></svg>`,
-  search: html`<svg width="15" height="15" viewBox="0 0 15 15" ...${stroke}><circle cx="6.25" cy="6.25" r="5.5"/><path d="m10.25 10.25 4 4"/></svg>`,
-  globe: html`<svg width="16" height="16" viewBox="0 0 16 16" ...${stroke} stroke-width="1.25"><circle cx="8" cy="8" r="6.75"/><path d="M1.25 8h13.5M8 1.25c-3.5 3.9-3.5 9.6 0 13.5M8 1.25c3.5 3.9 3.5 9.6 0 13.5"/></svg>`,
-  audio: html`<svg width="14" height="12" viewBox="0 0 14 12" ...${stroke} stroke-width="1.25"><path d="M1 4.25h2.5L7 1v10L3.5 7.75H1zM9.5 3.5a3.5 3.5 0 0 1 0 5M11.25 1.75a6 6 0 0 1 0 8.5"/></svg>`,
-  muted: html`<svg width="14" height="12" viewBox="0 0 14 12" ...${stroke} stroke-width="1.25"><path d="M1 4.25h2.5L7 1v10L3.5 7.75H1zM9.5 4l3.5 4M13 4l-3.5 4"/></svg>`,
-  zoom: html`<svg width="7" height="7" viewBox="0 0 7 7" fill="currentColor"><path d="M1 1h3.6L1 4.6zM6 6H2.4L6 2.4z"/></svg>`,
-  link: html`<svg width="15" height="15" viewBox="0 0 15 15" ...${stroke} stroke-width="1.4"><path d="M6.2 8.8a3 3 0 0 0 4.3 0l2.4-2.4a3 3 0 0 0-4.3-4.3l-.9.9M8.8 6.2a3 3 0 0 0-4.3 0L2.1 8.6a3 3 0 0 0 4.3 4.3l.9-.9"/></svg>`,
-  puzzle: html`<svg width="15" height="15" viewBox="0 0 15 15" ...${stroke} stroke-width="1.3"><path d="M2.5 3.5h2.4a1.65 1.65 0 1 1 3.2 0h2.4a1 1 0 0 1 1 1v2.4a1.65 1.65 0 1 1 0 3.2v2.4a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z"/></svg>`,
-  sliders: html`<svg width="15" height="14" viewBox="0 0 15 14" ...${stroke} stroke-width="1.3"><rect x=".65" y=".65" width="13.7" height="12.7" rx="3"/><path d="M4 4.75h7M4 9.25h7"/><circle cx="9" cy="4.75" r="1.4" fill="currentColor"/><circle cx="6" cy="9.25" r="1.4" fill="currentColor"/></svg>`,
-  more: html`<svg width="13" height="3" viewBox="0 0 13 3" fill="currentColor"><circle cx="1.5" cy="1.5" r="1.3"/><circle cx="6.5" cy="1.5" r="1.3"/><circle cx="11.5" cy="1.5" r="1.3"/></svg>`,
-  arrow: html`<svg width="11" height="10" viewBox="0 0 11 10" ...${stroke} stroke-width="1.6"><path d="M1 5h9M6 1l4 4-4 4"/></svg>`,
-  gear: html`<svg width="16" height="16" viewBox="0 0 16 16" ...${stroke} stroke-width="1.3"><circle cx="8" cy="8" r="2.2"/><path d="M6.05 3.18L6.74 1.52 9.26 1.52 9.95 3.18 11.2 3.9 12.98 3.67 14.24 5.85 13.15 7.28 13.15 8.72 14.24 10.15 12.98 12.33 11.2 12.1 9.95 12.82 9.26 14.48 6.74 14.48 6.05 12.82 4.8 12.1 3.02 12.33 1.76 10.15 2.85 8.72 2.85 7.28 1.76 5.85 3.02 3.67 4.8 3.9z"/></svg>`,
-  star: html`<svg width="15" height="15" viewBox="0 0 15 15" fill="currentColor"><path d="m7.5 1.5 1.9 4.1 4.5.5-3.3 3 .9 4.4-4-2.3-4 2.3.9-4.4-3.3-3 4.5-.5z"/></svg>`,
-  pin: html`<svg width="13" height="15" viewBox="0 0 13 15" ...${stroke} stroke-width="1.3"><path d="M3.5 1h6M4.5 1v4.5L2 8.5h9L8.5 5.5V1M6.5 8.5V14"/></svg>`,
-  sparkle: html`<svg width="18" height="18" viewBox="0 0 18 18" ...${stroke} stroke-width="1.3"><path d="M8 3.5 9.5 8l4.5 1.5-4.5 1.5L8 15.5 6.5 11 2 9.5 6.5 8zM14.5 2.5v3M13 4h3"/></svg>`,
-  sun: html`<svg width="18" height="18" viewBox="0 0 18 18" ...${stroke} stroke-width="1.3"><circle cx="9" cy="9" r="3.4"/><path d="M9 1.5v1.6M9 14.9v1.6M1.5 9h1.6M14.9 9h1.6M3.7 3.7l1.1 1.1M13.2 13.2l1.1 1.1M3.7 14.3l1.1-1.1M13.2 4.8l1.1-1.1"/></svg>`,
-  moon: html`<svg width="18" height="18" viewBox="0 0 18 18" ...${stroke} stroke-width="1.3"><path d="M15.43 10.27A6.5 6.5 0 0 1 7.73 2.57a6.5 6.5 0 1 0 7.7 7.7z"/></svg>`,
-  split: html`<svg width="16" height="13" viewBox="0 0 16 13" ...${stroke} stroke-width="1.25"><rect x=".75" y=".75" width="14.5" height="11.5" rx="2.5"/><path d="M8 .75v11.5"/></svg>`,
+  lightClose: light('<path d="M1 1l7 7M8 1 1 8"/>'),
+  lightMinus: light('<path d="M1 4.5h7"/>'),
+  lightZoom: light('<path stroke="none" d="M2 2h3.6L2 5.6zM7 7H3.4L7 3.4z"/>'),
+  toggle: lucide(22, '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>'),
+  back: lucide(22, '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>'),
+  forward: lucide(22, '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>'),
+  reload: lucide(20, '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>'),
+  restore: lucide(15, '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/>'),
+  plus: lucide(17, '<path d="M5 12h14"/><path d="M12 5v14"/>'),
+  chevron: lucide(18, '<path d="m9 18 6-6-6-6"/>'),
+  close: lucide(15, '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
+  minus: lucide(14, '<path d="M5 12h14"/>'),
+  library: lucide(18, '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>'),
+  search: lucide(18, '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>'),
+  globe: lucide(17, '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>'),
+  audio: lucide(15, '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>'),
+  muted: lucide(15, '<path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/>'),
+  link: lucide(18, '<path d="m11 6 1.5-1.5a5 5 0 018.415 3.51A5 5 0 0119.5 11.5L18 13"/><path d="m13 18-1.5 1.5a5 5 0 01-8.415-3.51A5 5 0 014.5 12.5L6 11"/><path d="m9 15 6-6"/>'),
+  puzzle: lucide(17, '<path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/>'),
+  more: lucide(19, '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>'),
+  arrow: lucide(16, '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>'),
+  gear: lucide(18, '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>'),
+  star: lucide(16, '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>', 'currentColor'),
+  pin: lucide(16, '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>'),
+  sparkle: lucide(19, '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>'),
+  sun: lucide(19, '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>'),
+  moon: lucide(19, '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>'),
+  split: lucide(19, '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/>'),
 }

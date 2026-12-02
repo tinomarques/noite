@@ -141,9 +141,9 @@ function Sidebar() {
       onMouseEnter=${() => S.hidden && peek(true)} onMouseLeave=${() => S.hidden && peek(false)}>
     <div class="n-head">
       <div class="n-lights">${[
-        ['#ff5f57', Icon.close, () => chrome.windows.remove(WID)],
-        ['#febc2e', Icon.minus, () => chrome.windows.update(WID, { state: 'minimized' })],
-        ['#28c840', Icon.zoom, e => chrome.windows.get(WID).then(w => chrome.windows.update(WID, { state: w.state === 'normal' ? (e.altKey ? 'maximized' : 'fullscreen') : 'normal' }))],
+        ['#ff5f57', Icon.lightClose, () => chrome.windows.remove(WID)],
+        ['#febc2e', Icon.lightMinus, () => chrome.windows.update(WID, { state: 'minimized' })],
+        ['#28c840', Icon.lightZoom, e => chrome.windows.get(WID).then(w => chrome.windows.update(WID, { state: w.state === 'normal' ? (e.altKey ? 'maximized' : 'fullscreen') : 'normal' }))],
       ].map(([c, icon, act]) => html`<button class="n-light" style=${{ '--c': c }} onClick=${act}>${icon}</button>`)}</div>
       <button class="n-btn n-toggle" data-tip="Toggle Sidebar" data-keys="⌘ S" onClick=${toggleSidebar}>${Icon.toggle}</button>
       <button class="n-btn" data-tip="Go Back" data-keys="⌘ [" disabled=${!wv?.canGoBack()} onClick=${() => chrome.tabs.goBack(t.id)}>${Icon.back}</button>
