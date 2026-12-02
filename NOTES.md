@@ -75,6 +75,19 @@ Arc stores per-space palettes in `~/Library/Application Support/Arc/StorableSide
   32pt header tinted to its page (focused pane: reload, pinned extensions, site controls, split menu, close).
 - Bottom bar: space emoji always greyscale; library glyph is a filled lidded box with sparkles.
 
+## Arc 2026, observed live (user's Arc, look-and-revert only)
+
+- Selected tab menu: Copy Link ⇧⌘C · Share ▸ — Change Icon… · Rename… · Mute · Customize Page… — Add Split View ·
+  Duplicate · Move to ▸ — Archive Tab · Archive Tabs Below. Unselected tabs say "Open in Split View" (no shortcut).
+- Favourite menu: Copy Link · Share ▸ — ✓ Show Unread Badge — Change Icon… · Rename… · Mute · Customize Page… · Edit
+  Pinned Page ▸ — Open in Split View · Duplicate · Move to ▸ — Remove Favorite.
+- Space menu (space name row, space icons, empty sidebar area): Change Space Icon… · Rename Space… · Edit Theme Color… ·
+  Set Profile ▸ — New Folder · Live Folders ▸ — Share Space… · Export "<name>" into Folder ▸ — Manage Spaces… — Delete Space.
+- The space's name row ("› Personal", grey, semibold) heads the pinned tabs, below the favourites.
+- Library button hover: a list of recent downloads above the bottom bar.
+- Split panes (2024–26 footage): every pane has a header whether the sidebar is shown or hidden; the focused or hovered
+  pane adds reload, site controls and the split menu.
+
 ## Backlog
 
 - Tab drag and drop: rework the heuristics and feel from scratch. It currently reads as buggy, unpredictable and jumpy:
