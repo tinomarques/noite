@@ -92,7 +92,7 @@
   .n-light { width: 12px; height: 12px; border-radius: 50%; background: var(--c); color: transparent; }
   .n-light svg { scale: .67; }
   /* Vivaldi marks unfocused windows with #browser.isblurred: their buttons go grey until hovered, as on macOS. */
-  #app:has(> #browser.isblurred) ~ #noite .n-lights:not(:hover) .n-light { background: rgba(var(--ink), var(--a3)); box-shadow: none; }
+  body:has(> #app > #browser.isblurred) & .n-lights:not(:hover) .n-light { background: rgba(var(--ink), var(--a3)); box-shadow: none; }
   .n-lights:hover .n-light { color: rgba(0, 0, 0, var(--a8)); }
   .n-light:active { filter: brightness(.85); }
 
