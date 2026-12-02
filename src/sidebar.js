@@ -7,10 +7,13 @@ function useStore() {
   useLayoutEffect(() => (subs.add(force), () => subs.delete(force)), [])
 }
 
-/** Returns a ref whose input is focused with its text selected on mount. */
+/** Returns the <webview> showing a tab. */
+const webviewOf = t => t && document.getElementById('webview-container').querySelector(`webview[tab_id="${t.id}"]`)
+
+/** Returns a ref whose input is focused with its text selected on mount; when it goes away, focus returns to the page. */
 function useSelect() {
   const ref = useRef()
-  useEffect(() => { ref.current.focus(); ref.current.select() }, [])
+  useEffect(() => { ref.current.focus(); ref.current.select(); return () => webviewOf(activeTab())?.focus() }, [])
   return ref
 }
 
@@ -117,7 +120,7 @@ const tabItem = id => { const t = liveTab(id); return { id, url: t.url, title: t
 
 /** The sidebar: window controls, URL field, favourites, swipeable space pages and the space bar. */
 function Sidebar({ floating }) {
-  const t = activeTab(), wv = t && document.getElementById('webview-container').querySelector(`webview[tab_id="${t.id}"]`), web = /^https?:/.test(t?.url)
+  const t = activeTab(), wv = webviewOf(t), web = /^https?:/.test(t?.url)
   return html`<aside class="n-sidebar">
     <div class="n-head">
       <div class="n-lights">${[
