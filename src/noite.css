@@ -27,14 +27,14 @@
  *   step of one alpha scale (--a1 … --a10), so one rule styles a control on any surface. The frame's text is the space's
  *   tinted title; panels are neutral paper; inverted surfaces (selected row, chip, tooltip, primary button) are white
  *   ink on the accent or tooltip colour. Dark mode is decided once, by :root.n-dark.
- * - Raised frame states (hovered and selected rows) lift with white, at --lift-hover / --lift-active.
+ * - Hovered rows tint with ink at --a-hover; selected rows lift with white at --lift-active.
  * - Geometry: spacing --sp-*, radii --r1 … --r4 (+ pill), type --fs1 … --fs5, controls --btn / --btn-sm.
  * - Shadows: --sh-hair (edge), --sh-card (resting), --sh-tile (both), --sh-float (floating), --sh-panel (modal).
  * - Motion (measured on Arc footage): hovers are instant; --dur-in/out fades; --dur-snap moves (sidebar toggle, space
  *   switch, swipe snap) with a strong ease-out; --dur-flow reflows (rows closing/opening, folders, drag gaps). JS reads the same tokens.
  */
 :root {
-  --ink: 0, 0, 0; --lift-hover: .22; --lift-active: .76;
+  --ink: 0, 0, 0; --a-hover: .055; --lift-active: .76;
   --a1: .045; --a2: .07; --a3: .1; --a4: .15; --a5: .22; --a6: .3; --a7: .45; --a8: .57; --a9: .62; --a10: .88;
   --sp-float: 6px; --sp-inset: 8px; --sp-card: 10px; --icon: 16px; --btn: 30px; --btn-sm: 24px;
   --r1: 5px; --r2: 6px; --r3: 8px; --r4: 10px; --pill: 999px; --sq: superellipse(1.4);
@@ -46,7 +46,7 @@
   --ease-out: cubic-bezier(.2, .9, .3, 1); --ease-flow: cubic-bezier(.35, 0, .25, 1);
   --a-tile: var(--a1);
 }
-:root.n-dark { --ink: 255, 255, 255; --lift-hover: .07; --lift-active: .16; --a-tile: .12; --sh-panel: var(--sh-hair), 0 30px 80px rgba(0, 0, 0, .5); }
+:root.n-dark { --ink: 255, 255, 255; --a-hover: .07; --lift-active: .16; --a-tile: .12; --sh-panel: var(--sh-hair), 0 30px 80px rgba(0, 0, 0, .5); }
 
 #noite { --text: var(--n-title); font: var(--fs2)/1.25 -apple-system, BlinkMacSystemFont, sans-serif; color: var(--text); -webkit-font-smoothing: antialiased; }
 #noite button { all: unset; display: flex; align-items: center; justify-content: center; flex: none; }
@@ -130,7 +130,7 @@
   /* Rows (tabs, folders, New Tab, splits) sit on a 41pt rhythm; hover lifts, the selected one is raised. */
   /* Fixed-size rows are contained: a hover relayouts one row, and rows scrolled out of view skip rendering. */
   :is(.n-row, .n-split) { height: 40px; margin-bottom: 1px; border-radius: var(--r4); corner-shape: var(--sq); position: relative; flex: none; display: flex; align-items: center; contain: strict; content-visibility: auto; }
-  :is(.n-row, .n-split):hover { background: rgba(255, 255, 255, var(--lift-hover)); }
+  :is(.n-row, .n-split):hover { background: rgba(var(--ink), var(--a-hover)); }
   :is(.n-fav, .n-row, .n-split).active { background: rgba(255, 255, 255, var(--lift-active)); box-shadow: inset 0 0 0 2px var(--n-ring), var(--sh-card); }
   .n-row { padding: 0 6px 0 var(--sp-card); gap: var(--sp-card); }
   .n-icon { width: var(--icon); height: var(--icon); flex: none; display: flex; align-items: center; justify-content: center; position: relative; color: rgba(var(--ink), var(--a8)); }
@@ -177,10 +177,10 @@
   .n-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(var(--ink), var(--a5)); }
   .n-space.active .n-dot { background: rgba(var(--ink), var(--a9)); }
 
-  /* Hidden sidebar: touching the left edge floats it over the page; a band beside it notices the pointer leaving. */
+  /* Hidden sidebar: touching the left edge floats it over the page; a layer over the page notices the pointer leaving it, however fast. */
   .n-edge, .n-catch { position: fixed; z-index: 11; -webkit-app-region: no-drag; }
   .n-edge { inset: 0 auto 0 0; width: var(--sp-card); }
-  .n-catch { inset: 0 auto 0 calc(var(--sp-float) + var(--n-sw)); width: 72px; }
+  .n-catch { inset: 0 0 0 calc(var(--sp-float) + var(--n-sw)); }
 
   /* Page-area surfaces: the blank card of an empty space, and the archive. */
   :is(.n-empty, .n-archive) { position: fixed; z-index: 5; inset: var(--sp-card) var(--sp-card) var(--sp-card) var(--n-w); border-radius: var(--r2); box-shadow: var(--sh-tile); }

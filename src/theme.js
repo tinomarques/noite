@@ -1,5 +1,5 @@
 /** JS-only timings in ms (CSS motion tokens live in noite.css): hover-out grace of the peeking sidebar, tooltip delay, wheel silence that ends a swipe, toast lifetime. */
-const TIMING = { grace: 350, tip: 650, swipeIdle: 90, toast: 1800 }
+const TIMING = { grace: 120, tip: 650, swipeIdle: 90, toast: 1800 }
 
 /** Parses '#rrggbb' into [r, g, b]. */
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
