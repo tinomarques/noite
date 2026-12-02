@@ -54,7 +54,7 @@ function buttons(moving) {
   if (moving) root.classList.add('n-moving')
   core.noiteButtons.set(WID, p)
   core.vivaldi.windowPrivate.setControlButtonsPosition(WID, p)
-  if (!moving) requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('n-moving')))
+  if (!moving) requestAnimationFrame(() => requestAnimationFrame(() => slides.size || root.classList.remove('n-moving')))
 }
 
 let peekTimer
@@ -111,22 +111,21 @@ function Tooltip() {
       },
     })
   }, [])
+  // Placed before paint: right of and below the pointer, mirrored where it would leave the window.
   useLayoutEffect(() => {
-    const r = ref.current?.getBoundingClientRect()
-    if (r?.right > innerWidth - 6) ref.current.style.left = `${tip.x - 13 - r.width}px`
-    if (r?.bottom > innerHeight - 6) ref.current.style.top = `${tip.y - (tip.el.dataset.sub ? r.height + 4 : 18)}px`
+    if (!ref.current) return
+    const s = ref.current.style, sub = tip.el.dataset.sub
+    s.left = `${tip.x + (sub ? 15 : 13)}px`
+    s.top = `${tip.y + (sub ? 10 : 18)}px`
+    const r = ref.current.getBoundingClientRect()
+    if (r.right > innerWidth - 6) s.left = `${tip.x - 13 - r.width}px`
+    if (r.bottom > innerHeight - 6) s.top = `${tip.y - (sub ? r.height + 4 : 18)}px`
   })
   if (!tip?.el.isConnected || !tip.el.dataset.tip) return null
   const d = tip.el.dataset
   return d.sub
-    ? html`<div class="n-tip sub" ref=${ref} style=${{ left: tip.x + 15, top: tip.y + 10 }}><b>${d.tip}</b><span>${d.sub}</span></div>`
-    : html`<div class="n-tip" ref=${ref} style=${{ left: tip.x + 13, top: tip.y + 18 }}><span>${d.tip}</span><${Keys} keys=${d.keys}/></div>`
-}
-
-/** Closes whatever the scrim covers for; a peeking sidebar then hides too unless the click landed on it. */
-const dismiss = e => {
-  setUi({ palette: null, dialog: null, exts: null, popup: null })
-  S.hidden && e.clientX > document.querySelector('.n-sidebar').getBoundingClientRect().right && peek(false)
+    ? html`<div class="n-tip sub" ref=${ref}><b>${d.tip}</b><span>${d.sub}</span></div>`
+    : html`<div class="n-tip" ref=${ref}><span>${d.tip}</span><${Keys} keys=${d.keys}/></div>`
 }
 
 /** The mod's root: theme variables, sidebar (docked or peeking), page overlays and dialogs. */
@@ -151,7 +150,7 @@ function App() {
     ${ui.peek && html`<div class="n-catch" onMouseEnter=${() => peek(false)} onMouseMove=${e => e.offsetX > 64 && peek(false, true)} onMouseDown=${() => peek(false, true)} onWheel=${() => peek(false, true)}/>`}
     <${Sidebar}/>
     ${ui.archive ? html`<${ArchiveView}/>` : (!t || (ts !== S.space && ts !== null)) && html`<div class="n-empty"/>`}
-    <div class=${cls('n-scrim', (ui.palette || dsp || ui.exts || ui.popup) && 'catch', prompt && 'wash')} onMouseDown=${dismiss}/>
+    <div class=${cls('n-scrim', (ui.palette || dsp || ui.exts || ui.popup) && 'catch', prompt && 'wash')} onMouseDown=${e => { setUi({ palette: null, dialog: null, exts: null, popup: null }); S.hidden && e.clientX > document.querySelector('.n-sidebar').getBoundingClientRect().right && peek(false) }}/>
     ${ui.palette && html`<${Palette} key=${ui.palette.mode} ...${ui.palette}/>`}
     ${dsp && (prompt ? html`<${Prompt} key=${d.kind} kind=${d.kind} sp=${dsp}/>` : html`<${ThemeEditor} sp=${dsp}/>`)}
     ${ui.exts && html`<${ExtMenu} rect=${ui.exts}/>`}

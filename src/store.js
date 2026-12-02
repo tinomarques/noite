@@ -182,7 +182,7 @@ function addFolder(list = S.pinned[S.space]) {
 
 /** Mirrors chrome.tabs.move (index -1: last) on the local list at once, so the sidebar never shows the old order while the browser catches up. */
 function moveTab(t, index) {
-  const to = index < 0 ? tabs.length - 1 : index, from = t.index
+  const to = index < 0 ? Math.max(...tabs.map(x => x.index)) : index, from = t.index
   tabs.forEach(x => x.index += from < to ? -(x.index > from && x.index <= to) : +(x.index >= to && x.index < from))
   t.index = to
   chrome.tabs.move(t.id, { index })
@@ -194,6 +194,8 @@ function moveTab(t, index) {
  */
 async function move(key, list, index) {
   const t = liveTab(key)
+  // An unloaded pinned item dropped on Today opens as a new Today tab (it would otherwise vanish with its item).
+  if (list === 'today' && typeof key === 'string' && !t) { const url = S.items[key].url; unpin(key); return create(url, { space: S.space }) }
   if (list === 'today') {
     // Today is shown highest index first; land just above the row below the slot (tabs.move indexes count after removal).
     const rows = today(S.space).filter(x => x !== t), below = rows[index]

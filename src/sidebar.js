@@ -86,37 +86,78 @@ const drag = { key: null, list: null, index: 0, into: null }
 /** Starts Arc's drag on a sidebar entry (not from its buttons or rename field); see press. */
 const draggable = key => ({ onPointerDown: e => e.button === 0 && !e.target.closest('button, input') && press(e, key) })
 
-/** An entry's resting slot: a today tab's row, or a saved item's place in its list. */
-const slotOf = key => typeof key === 'number' ? { list: 'today', index: today(S.space).findIndex(t => t.id === key) } : { list: parentOf(key), index: parentOf(key).indexOf(key) }
-
 /**
  * Arc's sidebar drag. Past 4pt of travel the entry lifts into a ghost (its own clone, so it keeps its look; a plain row
- * goes translucent like a macOS drag image) that follows the pointer 1:1; its slot closes and its invisible self holds a gap where it would land, and the middle of a folder row
- * fills the folder with the accent and opens a gap under it. Landing slots are read off a snapshot of the other entries'
- * resting layout, taken once the slot has closed, so the moving gap never feeds back into the target. Escape or letting
- * go outside the sidebar puts it back; a drop glides from the ghost into its slot.
+ * goes translucent like a macOS drag image) that follows the pointer 1:1. Its slot closes and its invisible self holds a
+ * gap where it would land; the middle of a folder row fills the folder with the accent and opens a gap under it. Landing
+ * slots come from a snapshot of the other entries' resting layout (reflow transforms undone), taken once the slot has
+ * closed, so the moving gap never feeds back into the target. Holding near the list's top or bottom scrolls it. Escape or
+ * letting go outside the sidebar puts it back; a drop glides from the ghost into its slot.
  */
 function press(e, key) {
-  const el = e.currentTarget, side = el.closest('.n-sidebar'), x0 = e.clientX, y0 = e.clientY, r = el.getBoundingClientRect()
-  let ghost, snap, origin
+  const el = e.currentTarget, side = el.closest('.n-sidebar'), x0 = e.clientX, y0 = e.clientY, r = el.getBoundingClientRect(), folder = S.items[key]?.children
+  let ghost, snap, origin, last, scroller
+  // 1. Pick the landing slot for the pointer: favourites by tile, a folder row's middle half into it, else between rows by
+  //    their centres (pinned above the divider, today below); folders only land in the pinned tree, outside puts it back.
+  const aim = m => {
+    const x = m.clientX, py = m.clientY, y = r.top + r.height / 2 + py - y0 + (snap ? snap.page.scrollTop - snap.scroll : 0)
+    let t = origin
+    if (snap && x > snap.side.left - 24 && x < snap.side.right + 24) {
+      const f = snap.rows.find(w => w.folder && y > w.top + (w.bottom - w.top) / 4 && y < w.bottom - (w.bottom - w.top) / 4)
+      const pinned = y < snap.divider, rows = snap.rows.filter(w => (w.list === 'today') !== pinned), i = rows.filter(w => (w.top + w.bottom) / 2 < y).length
+      t = snap.favs && py < snap.favs.bottom + 4 ? !folder && { list: S.favorites, index: (k => k < 0 ? snap.tiles.length : k)(snap.tiles.findIndex(w => py < w.top || (py <= w.bottom && x < (w.left + w.right) / 2))) }
+        : f ? { list: f.folder.children, index: 0, into: f.folder.id }
+        : !pinned ? !folder && { list: 'today', index: i }
+        : rows[i] ? { list: rows[i].list, index: rows[i].index } : { list: S.pinned[S.space], index: S.pinned[S.space].filter(k => k !== key).length }
+      t ||= origin
+    }
+    if (drag.list !== t.list || drag.index !== t.index || drag.into !== t.into) Object.assign(drag, { into: null }, t), emit()
+  }
+  // 2. Read the other entries' resting layout once the dragged slot has closed.
+  const measure = () => {
+    const page = side.querySelector(`.n-page[data-space="${S.space}"]`), favs = side.querySelector('.n-favs'), rows = [], d = page.querySelector('.n-divider').getBoundingClientRect()
+    const at = el => {
+      const b = el.getBoundingClientRect()
+      let dx = 0, dy = 0
+      for (let a = el; a !== side; a = a.parentElement) if (a.dataset.key) { const m = new DOMMatrix(getComputedStyle(a).transform); dx += m.e; dy += m.f }
+      return { left: b.left - dx, right: b.right - dx, top: b.top - dy, bottom: b.bottom - dy }
+    }
+    const walk = list => list.filter(k => k !== key).forEach((k, index) => {
+      const item = S.items[k], row = page.querySelector(`[data-key="${k}"]`)
+      if (row) rows.push({ list, index, folder: item.children && item, ...at(item.children ? row.firstElementChild : row) })
+      if (item.children && item.open) walk(item.children)
+    })
+    walk(S.pinned[S.space])
+    today(S.space).filter(t => t.id !== key).forEach((t, index) => { const row = page.querySelector(`[data-key="${t.id}"]`); row && rows.push({ list: 'today', index, ...at(row) }) })
+    snap = { side: side.getBoundingClientRect(), page, scroll: page.scrollTop, rows, divider: (d.top + d.bottom) / 2, favs: favs && at(favs),
+      tiles: S.favorites.filter(k => k !== key).map((k, index) => ({ index, ...at(favs.querySelector(`[data-key="${k}"]`)) })) }
+  }
+  // 3. While the pointer rests near the list's top or bottom edge, scroll it a step per frame.
+  const edge = () => {
+    const b = snap?.page.getBoundingClientRect(), v = b && (last.clientY < b.top + 40 ? -8 : last.clientY > b.bottom - 40 ? 8 : 0)
+    scroller = v ? requestAnimationFrame(edge) : null
+    if (v) snap.page.scrollTop += v, aim(last)
+  }
   const follow = m => {
+    last = m
     if (!ghost) {
       if (Math.hypot(m.clientX - x0, m.clientY - y0) < 4) return
       side.setPointerCapture(m.pointerId)
       ghost = document.getElementById('noite').appendChild(el.cloneNode(true))
       ghost.classList.add('n-ghost')
       Object.assign(ghost.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` })
-      origin = slotOf(key)
+      origin = typeof key === 'number' ? { list: 'today', index: today(S.space).findIndex(t => t.id === key) } : { list: parentOf(key), index: parentOf(key).indexOf(key) }
       Object.assign(drag, { key, into: null }, origin)
       emit()
-      requestAnimationFrame(() => requestAnimationFrame(() => snap = snapshot(key, side)))
+      requestAnimationFrame(() => requestAnimationFrame(measure))
     }
     ghost.style.translate = `${m.clientX - x0}px ${m.clientY - y0}px`
-    const t = snap && target(snap, key, m.clientX, m.clientY, r.top + r.height / 2 + m.clientY - y0) || origin
-    if (drag.list !== t.list || drag.index !== t.index || drag.into !== t.into) Object.assign(drag, { into: null }, t), emit()
+    aim(m)
+    scroller ??= requestAnimationFrame(edge)
   }
   const end = commit => () => {
     for (const [type, f] of listeners) document.removeEventListener(type, f)
+    cancelAnimationFrame(scroller)
     if (!ghost) return
     const { list, index } = commit ? drag : origin, g = ghost.getBoundingClientRect(), g0 = ghost
     if (list !== origin.list || index !== origin.index) move(key, list, index)
@@ -132,43 +173,6 @@ function press(e, key) {
   }
   const listeners = [['pointermove', follow], ['pointerup', end(true)], ['pointercancel', end(false)], ['keydown', k => k.key === 'Escape' && end(false)()]]
   for (const [type, f] of listeners) document.addEventListener(type, f)
-}
-
-/** Reads the other entries' resting layout (transforms of reflowing rows undone) for the drag of `key`. */
-function snapshot(key, side) {
-  const page = side.querySelector(`.n-page[data-space="${S.space}"]`), favs = side.querySelector('.n-favs'), rows = []
-  const at = el => {
-    const r = el.getBoundingClientRect()
-    let dx = 0, dy = 0
-    for (let a = el; a !== side; a = a.parentElement) if (a.dataset.key) { const m = new DOMMatrix(getComputedStyle(a).transform); dx += m.e; dy += m.f }
-    return { left: r.left - dx, right: r.right - dx, top: r.top - dy, bottom: r.bottom - dy }
-  }
-  const walk = list => list.filter(k => k !== key).forEach((k, index) => {
-    const item = S.items[k], el = page.querySelector(`[data-key="${k}"]`)
-    if (el) rows.push({ list, index, folder: item.children && item, ...at(item.children ? el.firstElementChild : el) })
-    if (item.children && item.open) walk(item.children)
-  })
-  walk(S.pinned[S.space])
-  today(S.space).filter(t => t.id !== key).forEach((t, index) => { const el = page.querySelector(`[data-key="${t.id}"]`); el && rows.push({ list: 'today', index, ...at(el) }) })
-  const d = page.querySelector('.n-divider').getBoundingClientRect()
-  return { side: side.getBoundingClientRect(), page, scroll: page.scrollTop, rows, divider: (d.top + d.bottom) / 2, favs: favs && at(favs),
-    tiles: S.favorites.filter(k => k !== key).map((k, index) => ({ index, ...at(favs.querySelector(`[data-key="${k}"]`)) })) }
-}
-
-/**
- * The landing slot for the dragged entry's centre at (x, cy) (pointer y `py` for the favourites grid), or null to put it
- * back: the favourites grid by tile, the middle half of a folder row into the folder, else between rows by their centres,
- * pinned above the divider and today below. Folders only land in the pinned tree.
- */
-function target(s, key, x, py, cy) {
-  const folder = S.items[key]?.children, y = cy + s.page.scrollTop - s.scroll
-  if (x < s.side.left - 24 || x > s.side.right + 24) return null
-  if (s.favs && py < s.favs.bottom + 4) return folder ? null : { list: S.favorites, index: (i => i < 0 ? s.tiles.length : i)(s.tiles.findIndex(t => py < t.top || (py <= t.bottom && x < (t.left + t.right) / 2))) }
-  const f = s.rows.find(r => r.folder && y > r.top + (r.bottom - r.top) / 4 && y < r.bottom - (r.bottom - r.top) / 4)
-  if (f) return { list: f.folder.children, index: 0, into: f.folder.id }
-  const pinned = y < s.divider, rows = s.rows.filter(r => (r.list === 'today') !== pinned), i = rows.filter(r => (r.top + r.bottom) / 2 < y).length
-  if (!pinned) return folder ? null : { list: 'today', index: i }
-  return rows[i] ? { list: rows[i].list, index: rows[i].index } : { list: S.pinned[S.space], index: S.pinned[S.space].filter(k => k !== key).length }
 }
 
 let flowTiming
@@ -212,7 +216,7 @@ const tabItem = id => { const t = liveTab(id); return { id, url: t.url, title: t
 function Sidebar() {
   const t = activeTab(), wv = webviewOf(t), web = /^https?:/.test(t?.url)
   return html`<aside class=${cls('n-sidebar', S.hidden && !ui.peek && 'hidden', S.hidden && ui.peek != null && 'float')}
-      onMouseEnter=${() => S.hidden && peek(true)} onMouseLeave=${e => S.hidden && (e.relatedTarget || e.clientY > 46) && peek(false)}>
+      onMouseEnter=${() => S.hidden && peek(true)} onMouseLeave=${e => S.hidden && (e.relatedTarget || e.clientY > 46 || e.clientX > 84) && peek(false)}>
     <div class="n-head">
       <div class="n-lights">${[
         ['#ff5f57', Icon.lightClose, () => chrome.windows.remove(WID)],
@@ -226,7 +230,7 @@ function Sidebar() {
     </div>
     <div class=${cls('n-url', !web && 'empty')} onClick=${() => openPalette(web ? 'url' : 'new')}>
       ${web ? html`<span class="n-url-text">${host(t.url)}</span>
-        ${S.extPins.map(actOf).filter(a => a?.enabled).map(a => html`<${ExtButton} key=${a.id} a=${a}/>`)}
+        ${S.extPins.map(actOf).filter(a => a?.enabled).map(a => html`<button key=${a.id} class="n-url-btn" data-tip=${a.name} onClick=${e => { e.stopPropagation(); runExt(a.id, e.currentTarget.getBoundingClientRect()) }} onContextMenu=${e => menu(e, extMenu(a))}><img src=${a.badgeIcon}/></button>`)}
         <button class="n-url-btn" data-tip="Copy URL" data-keys="⇧ ⌘ C" onClick=${e => { e.stopPropagation(); copy(t.url) }}>${Icon.link}</button>
         <button class=${cls('n-url-btn', ui.exts && 'on')} data-tip="Extensions" onClick=${e => { e.stopPropagation(); setUi({ exts: e.currentTarget.getBoundingClientRect() }) }}>${Icon.puzzle}</button>`
       : html`<span class="n-icon">${Icon.search}</span><span class="n-url-text">Search or Enter URL...</span>`}
