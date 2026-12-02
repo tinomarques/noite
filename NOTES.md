@@ -47,6 +47,20 @@ Arc stores per-space palettes in `~/Library/Application Support/Arc/StorableSide
   popup in a `<webview>` with `windowId`, `autosize=on`, min/max sizes, `partition=persist:<id>` and
   `vivaldi_view_type=extension_popup`. Pages that fill any size never fire `sizechanged` (Vivaldi falls back to 400×400 on `loadstop`).
 
+## Arc 2025–26 footage findings (macOS, mostly a 2026 1080p30 tour; see the session's arcref3 index)
+
+- Tab-row tooltip: dark, theme-tinted rounded box below-right of the cursor; line 1 the page title (bold), line 2
+  "Double-click to rename".
+- Unpinned Today tab menu: Copy Link · Share ▸ — Change Icon… · Rename… · Mute · Customize Page… — Open in Split View ·
+  Duplicate · Move to ▸ (spaces, ✓ current — New Space…) — Archive Tab · Archive Tabs Below.
+- "+" menu: New Space · New Folder — New Easel ⌃⇧E · New Boost — New Split ⌃⇧= · New Tab ⌘T.
+- Split pane menu (2024): Move Left · Move Right — Add Right Split · Add Left Split — Separate Tab from Split ·
+  Convert to Vertical Split View — Share Split View….
+- Library rail: Media · Downloads · Easels · Spaces · Boosts · Archived Tabs.
+- Timings: peek in ≈100–133 ms, out ≈67–100 ms (strong ease-out); the 2026 clip waits ≈300 ms at the edge before the
+  peek opens; dismissal ≈340 ms when the pointer lingers near the edge, ≈50–85 ms when it shoots far past; ⌘S toggle
+  ≈67–83 ms; space switch by click ≈200–267 ms (strip slides ≈130–170 ms, theme cross-fades throughout).
+
 ## Backlog
 
 - Tab drag and drop: rework the heuristics and feel from scratch. It currently reads as buggy, unpredictable and jumpy:
