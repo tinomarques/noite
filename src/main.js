@@ -38,7 +38,7 @@ let peekTimer
 function peek(open, now) {
   clearTimeout(peekTimer)
   if (open) return ui.peek || setUi({ peek: true })
-  peekTimer = setTimeout(() => ui.menu || drag.key != null || document.querySelector('.n-sidebar:hover') || setUi({ peek: false }), now ? 0 : TIMING.grace)
+  peekTimer = setTimeout(() => ui.menu || drag.key != null || setUi({ peek: false }), now ? 0 : TIMING.grace)
 }
 
 /**
@@ -130,6 +130,13 @@ async function main() {
   cleanups.push(() => { core.noiteWindows.delete(WID); wp.setControlButtonsPosition(WID, 'mediumPadding') })
   await load()
   if (S.hidden) ui.peek = false
+  // The first page-edge write must not animate from the registered initial value.
+  const doc = document.documentElement
+  doc.classList.add('n-live')
+  doc.style.setProperty('--n-sw', `${S.width}px`)
+  doc.style.setProperty('--n-w', S.hidden ? 'var(--sp-card)' : `${S.width}px`)
+  getComputedStyle(doc).getPropertyValue('--n-w')
+  doc.classList.remove('n-live')
   watchTabs()
   refresh()
   claimPrefs()
@@ -139,9 +146,10 @@ async function main() {
   // with transitions suspended (style flushed before resuming) so the parking itself never animates into view.
   const parked = e => {
     if (e.propertyName !== '--n-w' || !S.hidden || ui.peek != null) return
-    document.documentElement.classList.add('n-live')
+    const side = document.querySelector('.n-sidebar').style
+    side.transition = 'none'
     setUi({ peek: false })
-    setTimeout(() => { getComputedStyle(document.querySelector('.n-sidebar')).transform; document.documentElement.classList.remove('n-live') })
+    setTimeout(() => { getComputedStyle(document.querySelector('.n-sidebar')).transform; side.removeProperty('transition') })
   }
   document.documentElement.addEventListener('transitionend', parked)
   cleanups.push(() => document.documentElement.removeEventListener('transitionend', parked))

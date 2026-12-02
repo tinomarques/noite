@@ -73,9 +73,10 @@
    * background itself (window-anchored, so seamless): pages resize a frame behind CSS and must never show through it.
    */
   .n-sidebar { position: fixed; z-index: 10; inset: 0 auto 0 0; width: var(--n-sw); display: flex; flex-direction: column; user-select: none; -webkit-app-region: drag;
-    background: var(--n-bg-img), var(--n-bg); background-attachment: fixed; translate: calc(var(--n-w) - var(--n-sw)) 0;
+    /* Layers: grain tile, then the space gradient sized and placed to the window (so it continues the frame's exactly). */
+    background: var(--n-bg-img), var(--n-bg); background-size: auto, 100vw 100vh; background-position: 0 0, calc(var(--n-sw) - var(--n-w)) 0; translate: calc(var(--n-w) - var(--n-sw)) 0;
     transition: background-color var(--dur-snap) var(--ease-out), content-visibility 0s allow-discrete; }
-  .n-sidebar.float { z-index: 12; inset: var(--sp-float) auto var(--sp-float) var(--sp-float); translate: none; border-radius: var(--r4); overflow: hidden; box-shadow: var(--sh-float); -webkit-app-region: no-drag;
+  .n-sidebar.float { z-index: 12; inset: var(--sp-float) auto var(--sp-float) var(--sp-float); translate: none; background-position: 0 0, calc(-1 * var(--sp-float)) calc(-1 * var(--sp-float)); border-radius: var(--r4); overflow: hidden; box-shadow: var(--sh-float); -webkit-app-region: no-drag;
     transition: transform var(--dur-snap) var(--ease-out), background-color var(--dur-snap) var(--ease-out), content-visibility 0s allow-discrete; }
   /* Contents stay visible until the slide ends (delays follow each mode's transition list). */
   .n-sidebar.hidden { content-visibility: hidden; transition-delay: 0s, var(--dur-snap); }

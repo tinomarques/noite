@@ -52,7 +52,7 @@ function menu(e, entries, anchor) {
   e.preventDefault()
   e.stopPropagation()
   const onAction = a => entries[a.id][1]()
-  const onClose = () => { vivaldi.menubarMenu.onAction.removeListener(onAction); vivaldi.menubarMenu.onClose.removeListener(onClose); ui.menu = false; S.hidden && peek(false) }
+  const onClose = () => { vivaldi.menubarMenu.onAction.removeListener(onAction); vivaldi.menubarMenu.onClose.removeListener(onClose); ui.menu = false; S.hidden && !document.querySelector('.n-sidebar:hover') && peek(false) }
   ui.menu = true
   vivaldi.menubarMenu.onAction.addListener(onAction)
   vivaldi.menubarMenu.onClose.addListener(onClose)
@@ -109,7 +109,9 @@ function useFlip(ref) {
   const prev = useRef(new Map())
   useLayoutEffect(() => {
     if (!ref) return prev.current = new Map()
-    const els = [...ref.current?.querySelectorAll('[data-key]') ?? []], keys = els.map(el => el.dataset.key)
+    // Rows in closed folders aren't rendered (no layout to read); a folder's open state is part of the signature.
+    const els = [...ref.current?.querySelectorAll('[data-key]') ?? []].filter(el => !el.closest('.n-folder:not(.open) > .n-children'))
+    const keys = els.map(el => el.dataset.key + (el.classList.contains('open') ? '+' : ''))
     if (keys.join() === [...prev.current.keys()].join()) return
     const at = new Map(els.map((el, i) => [keys[i], [el.offsetLeft, el.offsetTop]])), top = ref.current.scrollTop, bottom = top + ref.current.clientHeight
     const css = flowTiming ? null : getComputedStyle(document.documentElement)
