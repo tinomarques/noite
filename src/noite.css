@@ -36,7 +36,7 @@
 :root {
   --ink: 0, 0, 0; --a-hover: .055; --lift-active: .76;
   --a1: .045; --a2: .07; --a3: .1; --a4: .15; --a5: .22; --a6: .3; --a7: .45; --a8: .57; --a9: .62; --a10: .88;
-  --sp-float: 6px; --sp-inset: 8px; --sp-card: 10px; --icon: 16px; --btn: 30px; --btn-sm: 24px;
+  --sp-float: 5px; --sp-inset: 8px; --sp-card: 10px; --icon: 16px; --btn: 30px; --btn-sm: 24px;
   --r1: 5px; --r2: 6px; --r3: 8px; --r4: 10px; --pill: 999px; --sq: superellipse(1.4);
   --fs1: 11.5px; --fs2: 13px; --fs3: 14px; --fs4: 15px; --fs5: 19px;
   --sh-hair: 0 0 0 .5px rgba(var(--ink), var(--a3)); --sh-card: 0 1px 4px rgba(0, 0, 0, .1); --sh-tile: var(--sh-hair), var(--sh-card);
@@ -86,8 +86,18 @@
   /* One drag-exempt region per section (not per row): macOS rebuilds the window's drag shape from every region after layout. */
   .n-sidebar :is(.n-head button, .n-url, .n-favs, .n-pages, .n-foot button) { -webkit-app-region: no-drag; }
   .n-resize { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize; -webkit-app-region: no-drag; }
-  .n-head { flex: none; height: 46px; display: flex; align-items: flex-start; padding: 8.25px 7px 0 13.75px; }
-  .n-lights { display: flex; gap: 11px; margin: 9.25px 6.25px 0 0; }
+  .n-sidebar.float .n-resize { right: 0; }
+  /*
+   * Header geometry is built around the native window buttons (Vivaldi only offers presets on the diagonal): the medium
+   * preset puts the first button at (21, 21), 15pt in from the top and left, and the heavy preset lands on the same slot
+   * in the floating sidebar (inset --sp-float = 5pt). Arc's proportions then fix the rest: the gap below the buttons is
+   * their top inset - .5 (Arc: 16.75 vs 17.25), so the URL field starts at 41.5; the reload glyph's right inset equals
+   * the buttons' visible left inset (14.5); the toggle's centre keeps Arc's 21.5pt from the last button's edge.
+   */
+  .n-head { flex: none; height: 41.5px; display: flex; align-items: flex-start; padding: 6px 7.25px 0 15px; }
+  /* Drawn stand-ins sit exactly on the native buttons' slots and only show while the sidebar moves (native ones can't). */
+  .n-lights { display: flex; gap: 11px; margin: 9px 6.5px 0 0; visibility: hidden; }
+  :root.n-moving & .n-lights { visibility: visible; }
   :is(.n-light, .n-swatch) { box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, var(--a4)); }
   .n-light { width: 12px; height: 12px; border-radius: 50%; background: var(--c); color: transparent; }
   .n-light svg { scale: .67; }

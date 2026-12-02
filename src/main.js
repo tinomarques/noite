@@ -43,12 +43,27 @@ function toggleSidebar() {
   save()
 }
 
+/**
+ * Places the native window buttons: hidden while the sidebar slides (drawn stand-ins show instead) or is away, else the
+ * preset whose slot the header is built around (medium docked, heavy in the peek). Native first, stand-ins off a frame later.
+ * Slides drive it (see main); a state change that starts none settles it two frames on (once any slide would have begun).
+ */
+const slides = new Set()
+function buttons(moving) {
+  const root = document.documentElement, p = moving || (S.hidden && !ui.peek) ? 'hidden' : S.hidden ? 'heavyPadding' : 'mediumPadding'
+  if (moving) root.classList.add('n-moving')
+  core.noiteButtons.set(WID, p)
+  core.vivaldi.windowPrivate.setControlButtonsPosition(WID, p)
+  if (!moving) requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('n-moving')))
+}
+
 let peekTimer
 /**
  * Arc's hidden-sidebar peek: touching the window's left edge slides the sidebar in over the page at once; moving off it
  * slides it away after a short grace period (re-entering cancels), but never while the pointer is on it, one of its
  * menus is open or a row is being dragged. Pages can swallow the pointer's exit, so a transparent band beside the open
- * sidebar also notices it leaving (clicks elsewhere still reach the page).
+ * sidebar also notices it leaving (clicks elsewhere still reach the page). Leaving onto the native window buttons, which
+ * sit outside the page, keeps it open.
  */
 function peek(open, now) {
   clearTimeout(peekTimer)
@@ -127,6 +142,7 @@ function App() {
     root.setProperty('--n-w', S.hidden ? 'var(--sp-card)' : `${S.width}px`)
     root.setProperty('--n-sw', `${S.width}px`)
   }, [S.hidden, S.width])
+  useLayoutEffect(() => { requestAnimationFrame(() => requestAnimationFrame(() => slides.size || buttons(false))) }, [S.hidden, ui.peek])
   const t = activeTab(), ts = t && tabSpace(t), d = ui.dialog, dsp = d && S.spaces.find(s => s.id === d.id), prompt = dsp && d.kind !== 'theme'
   return html`
     ${S.hidden && html`<div class="n-edge" onMouseEnter=${() => peek(true)} onDragEnter=${() => peek(true)}/>`}
@@ -147,18 +163,16 @@ async function main() {
   while (!document.getElementById('browser') || !window.vivaldiWindowId) await new Promise(r => setTimeout(r, 30))
   WID = window.vivaldiWindowId
   const style = document.head.appendChild(Object.assign(document.createElement('style'), { textContent: CSS }))
-  // The sidebar draws the macOS window buttons at Arc's exact spot (Vivaldi only offers preset positions), so the native
-  // ones stay hidden. Vivaldi re-places them on its own layout changes: one override in the core hides them for modded windows.
+  // Vivaldi re-places the native window buttons on its own layout changes: one override in the core keeps modded windows'
+  // buttons where the mod puts them.
   core = chrome.extension.getViews().find(v => v.location.pathname === '/main.html')
   const wp = core.vivaldi.windowPrivate
-  if (!core.noiteWindows) {
+  if (!core.noiteButtons) {
     const native = wp.setControlButtonsPosition
-    core.noiteWindows = new Set()
-    wp.setControlButtonsPosition = (id, position, ...rest) => native(id, core.noiteWindows.has(id) ? 'hidden' : position, ...rest)
+    core.noiteButtons = new Map()
+    wp.setControlButtonsPosition = (id, position, ...rest) => native(id, core.noiteButtons.get(id) ?? position, ...rest)
   }
-  core.noiteWindows.add(WID)
-  wp.setControlButtonsPosition(WID, 'hidden')
-  cleanups.push(() => { core.noiteWindows.delete(WID); wp.setControlButtonsPosition(WID, 'mediumPadding') })
+  cleanups.push(() => { core.noiteButtons.delete(WID); wp.setControlButtonsPosition(WID, 'mediumPadding') })
   await load()
   if (S.hidden) ui.peek = false
   // The first page-edge write must not animate from the registered initial value.
@@ -185,6 +199,11 @@ async function main() {
   }
   document.documentElement.addEventListener('transitionend', parked)
   cleanups.push(() => document.documentElement.removeEventListener('transitionend', parked))
+  // The native buttons can't move with the sidebar: drawn stand-ins take over while it slides (page edge, peek, docking).
+  const sliding = e => (e.target === document.documentElement && e.propertyName === '--n-w') || (e.target.classList?.contains('n-sidebar') && /^(transform|inset)$/.test(e.propertyName))
+  const run = e => sliding(e) && (slides.size || buttons(true), slides.add(e.propertyName)), end = e => sliding(e) && slides.delete(e.propertyName) && !slides.size && buttons(false)
+  for (const [type, f] of [['transitionrun', run], ['transitionend', end], ['transitioncancel', end]]) { document.addEventListener(type, f); cleanups.push(() => document.removeEventListener(type, f)) }
+  buttons(false)
   const archiver = setInterval(autoArchive, 60e3)
   window.noite = { destroy: () => { cleanups.forEach(f => f()); clearInterval(archiver); render(null, root); root.remove(); style.remove() } }
 }

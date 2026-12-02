@@ -138,7 +138,7 @@ const tabItem = id => { const t = liveTab(id); return { id, url: t.url, title: t
 function Sidebar() {
   const t = activeTab(), wv = webviewOf(t), web = /^https?:/.test(t?.url)
   return html`<aside class=${cls('n-sidebar', S.hidden && !ui.peek && 'hidden', S.hidden && ui.peek != null && 'float')}
-      onMouseEnter=${() => S.hidden && peek(true)} onMouseLeave=${() => S.hidden && peek(false)}>
+      onMouseEnter=${() => S.hidden && peek(true)} onMouseLeave=${e => S.hidden && (e.relatedTarget || e.clientY > 46) && peek(false)}>
     <div class="n-head">
       <div class="n-lights">${[
         ['#ff5f57', Icon.lightClose, () => chrome.windows.remove(WID)],
@@ -160,12 +160,18 @@ function Sidebar() {
     <${Favorites}/>
     <${Pages}/>
     <${Footer}/>
-    ${!S.hidden && html`<div class="n-resize" onPointerDown=${resize}/>`}
+    <div class="n-resize" onPointerDown=${resize}/>
   </aside>`
 }
 
-/** Drags the sidebar's right edge: the sidebar and everything riding the page edge follow live, then the width persists. */
-const resize = e => track(e, m => { S.width = clamp(m.clientX, 200, 480); ['--n-sw', '--n-w'].forEach(k => document.documentElement.style.setProperty(k, `${S.width}px`)) }, save)
+/**
+ * Drags the sidebar's right edge, docked or peeking: it follows live (with the page edge when docked; the peek floats over
+ * the page), then the shared width persists. Pointer capture keeps the peek open while dragging past its edge.
+ */
+const resize = e => {
+  const x0 = e.currentTarget.parentElement.getBoundingClientRect().left, root = document.documentElement.style
+  track(e, m => { S.width = clamp(m.clientX - x0, 200, 480); root.setProperty('--n-sw', `${S.width}px`); S.hidden || root.setProperty('--n-w', `${S.width}px`) }, save)
+}
 
 /** The favourites grid (global across spaces), up to four tiles per row. */
 function Favorites() {
