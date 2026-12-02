@@ -17,7 +17,8 @@
 #browser #webpage-stack { margin: 0 !important; --radius: var(--r2); --colorBorder: transparent; --browserBackgroundColor: var(--n-bg); --browserBlurredImage: var(--n-bg-img); --browserBackgroundPosition: 0 0; --browserBackgroundRepeat: repeat; --browserBackgroundSize: auto; }
 #browser .webpageview { border-radius: var(--r2); box-shadow: var(--sh-card); }
 #browser .webpageview::before { outline: none !important; }
-#browser #webpage-stack .tiled { gap: var(--sp-card); }
+/* Split panes sit 14pt apart, as in Arc. */
+#browser #webpage-stack .tiled { gap: 14px; }
 #browser .mosaic-tile { display: none !important; }
 #browser .tile .SlideBar { opacity: 0; }
 
@@ -132,7 +133,7 @@
   .n-fav-audio { position: absolute; right: 6px; top: 5px; color: rgba(var(--ink), var(--a7)); scale: .75; }
   .n-favicon { width: var(--icon); height: var(--icon); display: block; flex: none; color: rgba(var(--ink), var(--a7)); }
   /* Drag: the entry's own clone floats with the pointer, lifted; its real self holds the gap where it would land. */
-  .dragging { visibility: hidden; }
+  .n-fav.dragging { visibility: hidden; }
   .n-ghost.n-ghost { position: fixed; z-index: 50; margin: 0; pointer-events: none; contain: none; content-visibility: visible; }
 
   .n-pages { flex: 1; overflow: hidden; position: relative; }
@@ -146,10 +147,12 @@
   :is(.n-row, .n-split) { height: 40px; margin-bottom: 1px; border-radius: var(--r4); corner-shape: var(--sq); position: relative; flex: none; display: flex; align-items: center; contain: strict; content-visibility: auto; }
   :is(.n-row, .n-split):hover { background: rgba(var(--ink), var(--a-hover)); }
   :is(.n-fav, .n-row, .n-split).active { background: rgba(255, 255, 255, var(--lift-active)); box-shadow: inset 0 0 0 2px var(--n-ring), var(--sh-card); }
-  /* A lifted ghost keeps its surface (a selected row's pill, a tile) and casts the floating shadow; a plain row is just icon and title. */
-  .n-ghost:is(.active, .n-fav) { box-shadow: inset 0 0 0 2px var(--n-ring), var(--sh-float); }
-  .n-ghost.n-fav:not(.active) { box-shadow: var(--sh-float); }
-  .n-ghost.n-row:not(.active) { opacity: .55; }
+  /* A dragged tile lifts (its surface and the floating shadow); a dragged row's ghost is a translucent copy, as in Arc. */
+  .n-ghost.n-fav { box-shadow: inset 0 0 0 2px var(--n-ring), var(--sh-float); &:not(.active) { box-shadow: var(--sh-float); } }
+  .n-ghost:not(.n-fav) { opacity: .55; }
+  /* Arc's insertion line: a hairline in the text colour from a hollow circle 12pt into the row. */
+  .n-drop-line { position: fixed; z-index: 45; height: 1.5px; margin-top: -.75px; padding-left: 7.5px; pointer-events: none; background: currentColor content-box; color: var(--n-title);
+    &::before { content: ''; position: absolute; left: 7.5px; top: -3.75px; width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid; border-radius: 50%; background: var(--n-bg); translate: -50% 0; } }
   .n-row { padding: 0 6px 0 var(--sp-card); gap: var(--sp-card); }
   .n-icon { width: var(--icon); height: var(--icon); flex: none; display: flex; align-items: center; justify-content: center; position: relative; color: rgba(var(--ink), var(--a8)); }
   .n-title { font-size: var(--fs3); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -169,10 +172,8 @@
   /* Children slide out from under the folder row (revealed by its clip edge), closing the same way. */
   .n-children { padding-left: var(--icon); overflow: clip; interpolate-size: allow-keywords; transition: height var(--dur-flow) var(--ease-flow), content-visibility var(--dur-flow) allow-discrete; }
   .n-folder:not(.open) > .n-children { height: 0; content-visibility: hidden; }
-  /* Dropping onto a folder (or onto a tab, to split with it) fills its row edge to edge with the dark accent (an inverted
-     surface); a folder also opens a gap under it. */
-  :is(.n-folder.drop-into > .n-row, .n-row.split-into) { --ink: 255, 255, 255; margin-inline: calc(-1 * var(--sp-inset)); padding-left: calc(10px + var(--sp-inset)); border-radius: 0; background: color-mix(in oklab, var(--n-accent) 60%, #000); color: #fff; }
-  .n-folder.drop-into:not(.open) { padding-bottom: 41px; }
+  /* Dropping onto a folder (to go inside) or onto a tab (to split with it) highlights its row. */
+  :is(.n-folder.drop-into > .n-row, .n-row.split-into, .n-split.split-into) { background: rgba(var(--ink), var(--a4)); }
 
   .n-divider { height: 16px; margin-bottom: 1px; display: flex; align-items: center; padding: 0 var(--sp-card); position: relative; flex: none; }
   .n-divider hr { flex: 1; margin: -1px 0 0; border: 0; border-top: .5px solid rgba(var(--ink), var(--a4)); clip-path: inset(-1px 0); transition: clip-path var(--dur-out); }
@@ -257,14 +258,17 @@
   .n-toast { z-index: 150; top: 22px; left: calc((100vw + var(--n-w) - var(--sp-card)) / 2); translate: -50% 0; padding: var(--sp-inset) 14px; animation: n-fade var(--dur-in); }
 
   /* Split panes with the sidebar hidden: Arc's pane header, tinted to its page, sits above the page (moved down to make
-     room); the focused pane wears a ring. Buttons pitch 37pt from the left edge, 36pt from the right (close 32pt in). */
+     room). Buttons pitch 37pt from the left edge, 36pt from the right (close 32pt in). */
   :root.n-panes .tiled .webpageview webview { top: 32.5px; }
   .n-pane-head { position: fixed; z-index: 4; pointer-events: none; border-radius: var(--r2); --ink: 0, 0, 0;
     &.dark { --ink: 255, 255, 255; }
-    &.focused::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1.5px var(--sys-accent); } }
+  }
   .n-pane-bar { position: relative; height: 32.5px; display: flex; align-items: center; gap: 7px; padding: 0 4px 0 5px; border-radius: var(--r2) var(--r2) 0 0; background: var(--page); box-shadow: inset 0 -1px rgba(var(--ink), var(--a2)); pointer-events: auto; -webkit-app-region: no-drag;
     .n-btn { margin: 0; }
     img { width: var(--icon); height: var(--icon); } }
+  /* The gap's pill (Arc's resize affordance; the drag itself reaches Vivaldi's tiles beneath). */
+  .n-pane-gap { position: fixed; z-index: 4; width: 3px; height: 23px; translate: -50% -50%; border-radius: var(--pill); background: color-mix(in srgb, var(--n-bg), #fff 45%); pointer-events: none;
+    &.column { width: 23px; height: 3px; } }
   .n-pane-host { position: absolute; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: var(--sp-inset); font-size: var(--fs3); color: rgba(var(--ink), var(--a9)); white-space: nowrap; }
   .n-pane-end { margin-left: auto; display: flex; gap: 6px; }
   .n-pane-close { margin-left: -4px; }

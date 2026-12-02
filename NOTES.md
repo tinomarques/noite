@@ -66,6 +66,15 @@ Arc stores per-space palettes in `~/Library/Application Support/Arc/StorableSide
 - Command bar actions: The Browser Company's own list is at browserinc.notion.site ("Command Bar (⌘ T) Actions");
   the help centre's shortcut pages are gone (404) since Arc's sunset.
 
+## Arc 2026, from the user's own screenshots (authoritative over older footage)
+
+- Row drag: rows stay put; a ~50% translucent copy of the row follows the pointer; reorder target = a 1.5pt hairline in the
+  text colour starting at a hollow ~9pt circle 12pt into the row; dropping on the middle of a tab (or a page half) splits.
+- Favourite drag: the tile lifts opaque with its ring and shadow.
+- Split view: panes 14pt apart with a small light pill in the gap; no focus ring; with the sidebar hidden each pane has a
+  32pt header tinted to its page (focused pane: reload, pinned extensions, site controls, split menu, close).
+- Bottom bar: space emoji always greyscale; library glyph is a filled lidded box with sparkles.
+
 ## Backlog
 
 - Tab drag and drop: rework the heuristics and feel from scratch. It currently reads as buggy, unpredictable and jumpy:

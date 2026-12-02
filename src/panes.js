@@ -17,14 +17,14 @@ function movePane(panes, t, d) {
 }
 
 /**
- * Arc's pane headers: with the sidebar hidden, every pane of the active split gets a slim header tinted to its page —
- * back/forward (reload too on the focused pane), its host in the middle, and close; the focused pane adds its pinned
- * extensions, the extensions button and the split menu, and the leftmost brings back the sidebar toggle. The page moves
- * down to make room, and the focused pane wears a ring.
+ * Arc's split chrome: a pill in each gap between panes (where Vivaldi resizes them), and with the sidebar hidden a slim
+ * header on every pane tinted to its page — back/forward (reload too on the focused pane), its host in the middle, and
+ * close; the focused pane adds its pinned extensions, the extensions button and the split menu, and the leftmost brings
+ * back the sidebar toggle. The page moves down to make room.
  */
 function PaneHeads() {
-  const [, tick] = useReducer(n => n + 1, 0), t = activeTab(), on = S.hidden && t?.ext.tiling
-  const panes = on ? tabs.filter(x => x.ext.tiling?.id === t.ext.tiling.id).sort((a, b) => a.ext.tiling.index - b.ext.tiling.index) : []
+  const [, tick] = useReducer(n => n + 1, 0), t = activeTab(), split = t?.ext.tiling, on = S.hidden && split
+  const panes = split ? tabs.filter(x => x.ext.tiling?.id === split.id).sort((a, b) => a.ext.tiling.index - b.ext.tiling.index) : []
   useLayoutEffect(() => {
     document.documentElement.classList.toggle('n-panes', !!on)
     const ro = new ResizeObserver(tick)
@@ -32,8 +32,12 @@ function PaneHeads() {
     return () => ro.disconnect()
   }, [on, panes.length])
   useEffect(() => panes.forEach(readPaneColor), [panes.map(p => `${p.id}${p.url}${p.status}`).join()])
-  return panes.map((p, i) => {
-    const r = document.querySelector(`.tiled .webpageview[data-id="${p.id}"]`)?.getBoundingClientRect(), focused = p === t, wv = webviewOf(p)
+  const rects = panes.map(p => document.querySelector(`.tiled .webpageview[data-id="${p.id}"]`)?.getBoundingClientRect())
+  return [
+    ...rects.slice(1).map((r, i) => r && rects[i] && html`<div key=${`gap${i}`} class=${cls('n-pane-gap', split.layout)} style=${split.layout === 'row'
+      ? { left: (rects[i].right + r.left) / 2, top: (r.top + r.bottom) / 2 } : { left: (r.left + r.right) / 2, top: (rects[i].bottom + r.top) / 2 }}/>`),
+    ...(on ? panes : []).map((p, i) => {
+    const r = rects[i], focused = p === t, wv = webviewOf(p)
     if (!r) return null
     const c = (paneColors.get(p.id) ?? 'rgb(255, 255, 255)').match(/\d+(\.\d+)?/g).map(Number), dark = c[0] * .299 + c[1] * .587 + c[2] * .114 < 140
     const layout = p.ext.tiling.layout
@@ -57,5 +61,6 @@ function PaneHeads() {
         </span>
       </div>
     </div>`
-  })
+  }),
+  ]
 }

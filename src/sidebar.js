@@ -80,21 +80,19 @@ function Favicon({ src }) {
   return src && !broken ? html`<img class="n-favicon" src=${src} onError=${() => setBroken(true)}/>` : html`<span class="n-favicon">${Icon.globe}</span>`
 }
 
-/** The drag in flight: the dragged key and its landing slot, `index` within `list` counted without the dragged entry (`into` names a folder being dropped onto, `space` a space icon, `split` a tab to split with: { key, side, rect } — `rect` set for a page half, unset for a sidebar row). */
-const drag = { key: null, list: null, index: 0, into: null, space: null, split: null }
+/** The drag in flight: the dragged key and its landing slot, `index` within `list` counted without the dragged entry (`into` names a folder being dropped onto, `space` a space icon, `split` a tab to split with: { key, side, rect } — `rect` set for a page half, unset for a sidebar row; `line` where Arc's insertion line shows). */
+const drag = { key: null, list: null, index: 0, into: null, space: null, split: null, line: null }
 
 /** Starts Arc's drag on a sidebar entry (not from its buttons or rename field); see press. */
 const draggable = key => ({ onPointerDown: e => e.button === 0 && !e.target.closest('button, input') && press(e, key) })
 
 /**
- * Arc's sidebar drag. Past 4pt of travel the entry lifts into a ghost (its own clone, so it keeps its look; a plain row
- * goes translucent like a macOS drag image) that follows the pointer 1:1. Its slot closes and its invisible self holds a
- * gap where it would land; the middle of a folder row fills the folder with the accent and opens a gap under it. Landing
- * slots come from a snapshot of the other entries' resting layout (reflow transforms undone), taken once the slot has
- * closed, so the moving gap never feeds back into the target. Holding near the list's top or bottom scrolls it; holding
- * over a space icon switches to that space (dropping there moves the entry to it). A tab (or pinned page) splits, as in
- * Arc, when dropped on the middle of another tab's row or on a page, where it previews the half of the pane it would take.
- * Escape or letting go elsewhere puts it back; a drop glides from the ghost into its slot.
+ * Arc's sidebar drag. Past 4pt of travel a translucent ghost of the entry follows the pointer 1:1 while the sidebar stays
+ * put: a reorder shows Arc's insertion line (a hollow circle and a hairline) between rows, the middle of a folder row
+ * highlights it to drop inside, and the middle of a tab's row (or a page, which previews the half of the pane it would
+ * take) highlights it to split with that tab. Favourites lift as tiles and open a gap in their grid. Slots come from a
+ * snapshot of the other entries' resting layout. Holding near the list's top or bottom scrolls it; holding over a space
+ * icon switches to that space (dropping there moves the entry to it). Escape or letting go elsewhere puts it back.
  */
 function press(e, key) {
   const el = e.currentTarget, side = el.closest('.n-sidebar'), x0 = e.clientX, y0 = e.clientY, r = el.getBoundingClientRect(), folder = S.items[key]?.children
@@ -123,7 +121,11 @@ function press(e, key) {
         : rows[i] ? { list: rows[i].list, index: rows[i].index } : { list: S.pinned[S.space], index: S.pinned[S.space].filter(k => k !== key).length }
       t ||= home
     }
-    if (drag.list !== t.list || drag.index !== t.index || drag.into !== t.into || drag.space !== t.space || drag.split !== t.split) Object.assign(drag, { into: null, space: null, split: null }, t), emit()
+    const line = snap && t !== home && t.list && t.list !== S.favorites && !t.into ? (() => {
+      const rs = snap.rows.filter(w => w.list === t.list), w = rs[t.index] ?? rs.at(-1), k = snap.page.scrollTop - snap.scroll
+      return w ? { left: w.left, width: w.right - w.left, top: (rs[t.index] ? w.top - .5 : w.bottom + .5) - k } : { left: snap.side.left + 8, width: snap.side.width - 16, top: snap.divider + (t.list === 'today' ? 8 : -8) - k }
+    })() : null
+    if (drag.list !== t.list || drag.index !== t.index || drag.into !== t.into || drag.space !== t.space || drag.split !== t.split || drag.line?.top !== line?.top) Object.assign(drag, { into: null, space: null, split: null }, t, { line }), emit()
   }
   // 2. Read the other entries' resting layout once the dragged slot has closed.
   const measure = () => {
@@ -177,7 +179,7 @@ function press(e, key) {
     if (split) Promise.all([split.key, key].map(k => liveTab(k) ? liveTab(k) : create(S.items[k].url, { item: k }))).then(([a, n]) => addSplit(a, n, split.side))
     else if (space) typeof key === 'number' ? setMeta(key, { space }) : (parentOf(key).splice(parentOf(key).indexOf(key), 1), S.pinned[space].push(key), save())
     else if (list && (list !== origin.list || index !== origin.index || S.space !== origin.space0)) move(key, list, index)
-    Object.assign(drag, { key: null, list: null, into: null, space: null, split: null })
+    Object.assign(drag, { key: null, list: null, into: null, space: null, split: null, line: null })
     emit()
     requestAnimationFrame(() => {
       const to = [...document.querySelectorAll(`#noite [data-key="${key}"]:not(.n-ghost)`)].find(x => x.offsetParent)
@@ -207,7 +209,7 @@ function useFlip(ref) {
     if (!ref) return prev.current = new Map()
     // Rows in closed folders aren't rendered (no layout to read); a folder's open state is part of the signature.
     const els = [...ref.current?.querySelectorAll('[data-key]') ?? []].filter(el => !el.closest('.n-folder:not(.open) > .n-children'))
-    const keys = els.map(el => el.dataset.key + (el.classList.contains('open') ? '+' : '') + (el.classList.contains('drop-into') ? '*' : ''))
+    const keys = els.map(el => el.dataset.key + (el.classList.contains('open') ? '+' : ''))
     if (keys.join() === [...prev.current.keys()].join()) return
     const at = new Map(els.map((el, i) => [keys[i], [el.offsetLeft, el.offsetTop]])), top = ref.current.scrollTop, bottom = top + ref.current.clientHeight
     els.forEach((el, i) => {
@@ -218,7 +220,7 @@ function useFlip(ref) {
   })
 }
 
-/** Returns `keys` with the dragged entry moved to its landing slot when that is in `list` (where it holds the gap). */
+/** Returns favourite `keys` with the dragged entry moved to its landing slot when that is the grid (where it holds the gap). */
 function preview(list, keys) {
   const out = keys.filter(k => k !== drag.key)
   if (drag.list === list && drag.key != null) out.splice(Math.min(drag.index, out.length), 0, drag.key)
@@ -377,7 +379,7 @@ function Page({ sp, near }) {
   const ref = useRef()
   useFlip(sp.id === S.space && ref)
   if (!near) return html`<div class="n-page"/>`
-  const rows = today(sp.id), stale = rows.some(t => !t.active), keys = preview(sp.id === S.space && 'today', rows.map(t => t.id)), pinned = S.pinned[sp.id]
+  const rows = today(sp.id), stale = rows.some(t => !t.active), keys = rows.map(t => t.id), pinned = S.pinned[sp.id]
   return html`<div class="n-page" data-space=${sp.id} ref=${ref}>
     <${Tree} list=${pinned}/>
     <div class=${cls('n-divider', stale && 'clearable')}>
@@ -399,7 +401,7 @@ function groups(keys) {
 }
 
 /** A saved list (pinned or a folder's children) as rows. */
-const Tree = ({ list }) => preview(list, list).map((id, i) => {
+const Tree = ({ list }) => list.map((id, i) => {
   const item = S.items[id] ?? tabItem(id)
   return html`<${item.children ? FolderRow : ItemRow} key=${id} item=${item} list=${list} index=${i}/>`
 })
@@ -425,7 +427,7 @@ const rowButtons = (entries, t, pinned) => html`
 /** A pinned folder row and its children (revealed while open). */
 function FolderRow({ item, list, index }) {
   const entries = [['Rename…', rename(item.id)], ['New Folder Inside', () => addFolder(item.children)], '-', ['Delete Folder', () => unpin(item.id)]]
-  return html`<div data-key=${item.id} class=${cls('n-folder', item.open && 'open', drag.into === item.id && 'drop-into', drag.key === item.id && 'dragging')}>
+  return html`<div data-key=${item.id} class=${cls('n-folder', item.open && 'open', drag.into === item.id && 'drop-into')}>
     <div class="n-row" onClick=${() => { item.open = !item.open; save() }}
         onDblClick=${rename(item.id)} onContextMenu=${e => menu(e, entries)} ...${draggable(item.id)}>
       <span class="n-icon n-chevron">${Icon.chevron}</span>
@@ -439,7 +441,7 @@ function FolderRow({ item, list, index }) {
 /** A pinned tab row; a tab navigated away from its pinned URL shows "/" and offers going back. */
 function ItemRow({ item, list, index }) {
   const t = liveTab(item.id), moved = t && t.url !== item.url
-  return html`<div data-key=${item.id} class=${cls('n-row', t?.active && 'active', !t && 'unloaded', drag.key === item.id && 'dragging', drag.split?.key === item.id && !drag.split.rect && 'split-into')}
+  return html`<div data-key=${item.id} class=${cls('n-row', t?.active && 'active', !t && 'unloaded', drag.split?.key === item.id && !drag.split.rect && 'split-into')}
       data-tip=${ui.renaming === item.id ? null : t?.title ?? item.title} data-sub="Double-click to rename"
       onClick=${() => openItem(item)} onAuxClick=${e => e.button === 1 && t && close(t)} onDblClick=${rename(item.id)}
       onContextMenu=${e => menu(e, itemMenu(item))} ...${draggable(item.id)}>
@@ -455,7 +457,7 @@ function ItemRow({ item, list, index }) {
 /** An unpinned tab row. */
 function TabRow({ id, index }) {
   const t = liveTab(id)
-  return html`<div data-key=${id} class=${cls('n-row', t.active && 'active', drag.key === id && 'dragging', drag.split?.key === id && !drag.split.rect && 'split-into')} data-tip=${ui.renaming === id ? null : t.title} data-sub="Double-click to rename"
+  return html`<div data-key=${id} class=${cls('n-row', t.active && 'active', drag.split?.key === id && !drag.split.rect && 'split-into')} data-tip=${ui.renaming === id ? null : t.title} data-sub="Double-click to rename"
       onClick=${() => activate(t)} onAuxClick=${e => e.button === 1 && close(t)} onDblClick=${rename(id)}
       onContextMenu=${e => menu(e, tabMenu(t))} ...${draggable(id)}>
     <span class="n-icon"><${Favicon} src=${t.favIconUrl}/></span>
@@ -467,7 +469,7 @@ function TabRow({ id, index }) {
 /** A split view shown as one sidebar row holding a mini-tab per pane. */
 function SplitRow({ ids }) {
   const list = ids.map(liveTab).sort((a, b) => a.ext.tiling.index - b.ext.tiling.index)
-  return html`<div data-key=${ids[0]} class=${cls('n-split', list.some(t => t.active) && 'active')}>
+  return html`<div data-key=${ids[0]} class=${cls('n-split', list.some(t => t.active) && 'active', ids.includes(drag.split?.key) && !drag.split.rect && 'split-into')}>
     ${list.map(t => html`<div class=${cls('n-pane', t.active && 'focused')} title=${t.title} onClick=${() => activate(t)} onContextMenu=${e => menu(e, tabMenu(t))}>
       <span class="n-icon"><${Favicon} src=${t.favIconUrl}/></span><span class="n-title">${t.title}</span>
       <button class="n-close" data-tip="Close Split Pane" onClick=${e => { e.stopPropagation(); close(t) }}>${Icon.close}</button>
