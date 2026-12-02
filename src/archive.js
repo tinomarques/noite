@@ -1,6 +1,5 @@
 const dateFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
 
-
 /** Arc's archive: a space's recently closed tabs as a thumbnail grid, filtered by how they closed; a click restores one. */
 function ArchiveView() {
   const [filter, setFilter] = useState('all')

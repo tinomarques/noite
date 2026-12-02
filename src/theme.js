@@ -24,9 +24,6 @@ function hex(h, s, l) {
 /** Whether a space renders dark: its own mode, or the system's when 'auto'. */
 const isDark = sp => sp.mode === 'dark' || (sp.mode !== 'light' && darkQuery.matches)
 
-/** Film-grain layer: an SVG turbulence tile whose alpha placeholder ($o, URI-encoded) is filled per space. */
-const GRAIN = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 $o 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>`)}")`
-
 /** CSS colour from display-P3 [r, g, b] values: Arc's palette is defined (and was measured) in the display's space. */
 const p3 = c => `color(display-p3 ${c.map(v => (v / 255).toFixed(4)).join(' ')})`
 
@@ -37,7 +34,7 @@ function themeVars(sp) {
   const [h, s, l] = hsl(rgb(sp.colors[0])), tone = (sat, light) => p3(rgb(hex(h, sat / 100, light)))
   return {
     '--n-bg': tints[0],
-    '--n-bg-img': `${sp.grain ? `${GRAIN.replace('%24o', sp.grain * .35)}, ` : ''}${tints.length > 1 ? `linear-gradient(135deg, ${tints.join(', ')})` : 'none'}`,
+    '--n-bg-img': `${sp.grain ? `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 ${sp.grain * .35} 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>`)}"), ` : ''}${tints.length > 1 ? `linear-gradient(135deg, ${tints.join(', ')})` : 'none'}`,
     '--n-ink': dark ? '255,255,255' : '0,0,0',
     '--n-title': tone(s, dark ? .93 : .09),
     '--n-active': dark ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.76)',

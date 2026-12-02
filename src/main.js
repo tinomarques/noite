@@ -28,6 +28,19 @@ function stepTab(d) {
 /** Hides or shows the sidebar (the page card then fills the window). */
 const toggleSidebar = () => { S.hidden = !S.hidden; ui.peek = false; save() }
 
+let peekTimer, inPeek = false
+/**
+ * Arc's hidden-sidebar peek: touching the window's left edge slides the sidebar in over the page at once; moving off it
+ * slides it away after a short grace period (re-entering cancels), but never while the pointer is on it, one of its
+ * menus is open or a row is being dragged. Pages swallow pointer events, so while open a transparent catcher covers
+ * them to notice the pointer leaving; a click or scroll there closes at once.
+ */
+function peek(open, now) {
+  clearTimeout(peekTimer)
+  if (open) return ui.peek || setUi({ peek: true })
+  peekTimer = setTimeout(() => ui.menu || drag.key != null || inPeek || setUi({ peek: false }), now ? 0 : 350)
+}
+
 /**
  * Takes over the Vivaldi prefs we depend on: new tabs append (today lists newest = last), and our shortcuts reach us
  * unhandled. Writes go through the core document, where Vivaldi's pref store lives (from window.html they never land).
@@ -42,11 +55,8 @@ async function claimPrefs() {
   on(vivaldi.tabsPrivate.onKeyboardShortcut, (wid, combo) => wid === WID && KEYS[combo.toLowerCase()]?.())
 }
 
-/** Vivaldi's core document (main.html): it owns the window-button placement shared by every window. */
+/** Vivaldi's core document (main.html): it owns the pref store and the window-button placement shared by every window. */
 let core
-
-/** Keeps the native macOS window buttons hidden: the sidebar draws its own at Arc's exact spot (Vivaldi only offers preset positions). */
-const placeButtons = () => core.noiteNative(WID, 'hidden')
 
 /** Arc-style tooltip: after a short hover on any [data-tip], a dark pill with optional key-caps and a subtitle. */
 function Tooltip() {
@@ -74,7 +84,7 @@ function Tooltip() {
   </div>`
 }
 
-/** The mod's root: theme variables, window buttons, sidebar (docked or peeking), page overlays and dialogs. */
+/** The mod's root: theme variables, sidebar (docked or peeking), page overlays and dialogs. */
 function App() {
   useStore()
   const sp = space(), dark = isDark(sp)
@@ -91,8 +101,9 @@ function App() {
   const t = activeTab(), ts = t && tabSpace(t), d = ui.dialog, dsp = d && S.spaces.find(s => s.id === d.id)
   return html`
     ${!S.hidden && html`<${Sidebar}/>`}
-    ${S.hidden && html`<div class="n-edge" onMouseEnter=${() => setUi({ peek: true })}/>`}
-    ${S.hidden && ui.peek && html`<div class="n-peek" onMouseLeave=${() => setUi({ peek: false })}><${Sidebar} floating/></div>`}
+    ${S.hidden && html`<div class="n-edge" onMouseEnter=${() => peek(true)} onDragEnter=${() => peek(true)}/>
+      ${ui.peek && html`<div class="n-catch" onMouseEnter=${() => peek(false)} onMouseDown=${() => peek(false, true)} onWheel=${() => peek(false, true)}/>`}
+      <div class=${cls('n-peek', ui.peek && 'open')} onMouseEnter=${() => { inPeek = true; peek(true) }} onMouseLeave=${() => { inPeek = false; peek(false) }}><${Sidebar} floating/></div>`}
     ${ui.archive ? html`<${ArchiveView}/>` : (!t || (ts !== S.space && ts !== null)) && html`<div class="n-empty"/>`}
     ${ui.palette && html`<${Palette} key=${ui.palette.mode} ...${ui.palette}/>`}
     ${dsp && (d.kind === 'theme' ? html`<${ThemeEditor} sp=${dsp}/>` : html`<${Prompt} key=${d.kind} kind=${d.kind} sp=${dsp}/>`)}
@@ -105,18 +116,18 @@ async function main() {
   while (!document.getElementById('browser') || !window.vivaldiWindowId) await new Promise(r => setTimeout(r, 30))
   WID = window.vivaldiWindowId
   const style = document.head.appendChild(Object.assign(document.createElement('style'), { textContent: CSS }))
-  // Vivaldi re-places the window buttons on its own layout changes. One override in the core routes each modded window's
-  // calls to that window's placeButtons (registered per window id); other windows keep Vivaldi's placement.
+  // The sidebar draws the macOS window buttons at Arc's exact spot (Vivaldi only offers preset positions), so the native
+  // ones stay hidden. Vivaldi re-places them on its own layout changes: one override in the core hides them for modded windows.
   core = chrome.extension.getViews().find(v => v.location.pathname === '/main.html')
   const wp = core.vivaldi.windowPrivate
-  if (!core.noitePlacers) {
-    core.noitePlacers = new Map()
-    core.noiteNative = wp.setControlButtonsPosition
-    wp.setControlButtonsPosition = (id, ...rest) => core.noitePlacers.has(id) ? core.noitePlacers.get(id)() : core.noiteNative(id, ...rest)
+  if (!core.noiteWindows) {
+    const native = wp.setControlButtonsPosition
+    core.noiteWindows = new Set()
+    wp.setControlButtonsPosition = (id, position, ...rest) => native(id, core.noiteWindows.has(id) ? 'hidden' : position, ...rest)
   }
-  core.noitePlacers.set(WID, placeButtons)
-  placeButtons()
-  on(chrome.windows.onFocusChanged, id => setUi({ focused: id === WID }))
+  core.noiteWindows.add(WID)
+  wp.setControlButtonsPosition(WID, 'hidden')
+  cleanups.push(() => { core.noiteWindows.delete(WID); wp.setControlButtonsPosition(WID, 'mediumPadding') })
   cleanups.push(() => core.noitePlacers.delete(WID))
   await load()
   watchTabs()

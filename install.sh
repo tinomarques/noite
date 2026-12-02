@@ -2,6 +2,8 @@
 # Installs noite into every installed Vivaldi version: builds dist/noite.js, copies it next to window.html and loads it
 # from there. Re-run after each Vivaldi update (updates replace the versioned folder). `--uninstall` reverts it.
 # Needs the App Management permission (System Settings › Privacy & Security) for the app running this script.
+# The mod also edits two Vivaldi settings that uninstalling leaves as they are: Vivaldi's own bindings for the shortcuts
+# it takes over are removed (restore in Settings › Keyboard), and new tabs open last (Settings › Tabs › New Tab Position).
 set -e
 cd ${0:a:h}
 [[ $1 == --uninstall ]] || node dev.mjs

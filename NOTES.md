@@ -29,3 +29,14 @@ Arc stores per-space palettes in `~/Library/Application Support/Arc/StorableSide
 - Omnibox: `vivaldi.omniboxPrivate.startOmnibox({query, preventInlineAutocomplete, clearStateBeforeSearching, fromSearchField, searchEngineGUID:'', focusType:'INTERACTION_DEFAULT', pageClassification:'OTHER'})` → `onOmniboxResultChanged` `{combinedResults:[{category, contents, description, destinationUrl, faviconUrl, ...}], done}`.
 - Traffic lights: `vivaldi.windowPrivate.setControlButtonsPosition(windowId, 'hidden'|'lightPadding'|'mediumPadding'|'heavyPadding'|'autohideHeavyPadding'|'native')`.
 - Edge hover: `windowPrivate.onMouseCloseToEdge`, `setHotSpot`.
+- Vivaldi's React UI lives in main.html (the "core" document) and renders into each window.html; never reload window.html
+  (it orphans the window). Reach the core via `chrome.extension.getViews()`. Pref writes (`vivaldi.prefs.set`) only land
+  from the core; some `vivaldi.actions` entries have gestures but no `shortcuts`.
+- Shortcut combo names order modifiers ctrl, alt, shift, meta (`alt+meta+down`). Synthetic CDP/posted key events never
+  reach `onKeyboardShortcut`; only real key presses in the focused window do.
+- Pages are compositor surfaces CSS can't clip: Vivaldi fakes rounded page corners with `#webpage-stack::after` (mask
+  painted with `--browserBackgroundColor`/`--browserBlurredImage`) plus a `::before` border (`--colorBorder`, `--radius`).
+- Pointer events over a page go to the page: the UI document gets no mousemove/mouseleave there and `:hover` goes stale.
+- `#browser.isblurred` marks an unfocused window. Tile headers are `.mosaic-tile`; tiles sit in a `.tiled` grid.
+- `vivExtData` merges top-level keys on `tabs.update`, is accepted by `tabs.create`, and its changes fire `onUpdated` with
+  `changeInfo.vivExtData`. `vivaldi.thumbnails.captureTab(id, {...})` resolves to a JPEG data URL.

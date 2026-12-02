@@ -47,7 +47,7 @@ function Palette({ mode, arg }) {
   }, [q])
 
   const lq = q.trim().toLowerCase(), cmds = n => commands().filter(c => c.title.toLowerCase().includes(lq)).slice(0, n)
-  const switchRow = x => ({ icon: x.favIconUrl, title: x.title, switchTo: true, run: () => mode === 'split' ? split([arg, x]) : activate(x) })
+  const switchRow = x => ({ icon: x.favIconUrl, title: x.title, switchTo: true, tab: x })
   const rows = actions ? cmds(7)
     : !lq ? [
       ...tabs.filter(x => !x.active).sort((a, b) => b.lastAccessed - a.lastAccessed).slice(0, 2).map(switchRow),
@@ -62,9 +62,9 @@ function Palette({ mode, arg }) {
   const go = r => {
     setUi({ palette: null })
     if (r.run) return r.run()
-    if (mode === 'url') return chrome.tabs.update(t.id, { url: r.url })
-    if (mode === 'split') return create(r.url, { space: S.space }).then(n => split([arg, n]))
-    newTab(r.url)
+    if (mode === 'split') return (r.tab ? Promise.resolve(r.tab) : create(r.url, { space: S.space })).then(n => split([arg, n]))
+    if (r.tab) return activate(r.tab)
+    mode === 'url' ? chrome.tabs.update(t.id, { url: r.url }) : newTab(r.url)
   }
   const key = e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setSel((sel + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % Math.max(rows.length, 1)) }

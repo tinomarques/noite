@@ -43,7 +43,8 @@ function menu(e, entries, anchor) {
   e.preventDefault()
   e.stopPropagation()
   const onAction = a => entries[a.id][1]()
-  const onClose = () => { vivaldi.menubarMenu.onAction.removeListener(onAction); vivaldi.menubarMenu.onClose.removeListener(onClose) }
+  const onClose = () => { vivaldi.menubarMenu.onAction.removeListener(onAction); vivaldi.menubarMenu.onClose.removeListener(onClose); ui.menu = false; S.hidden && peek(false) }
+  ui.menu = true
   vivaldi.menubarMenu.onAction.addListener(onAction)
   vivaldi.menubarMenu.onClose.addListener(onClose)
   const r = anchor?.getBoundingClientRect() ?? { x: e.clientX, y: e.clientY, height: 0 }
@@ -119,11 +120,11 @@ function Sidebar({ floating }) {
   const t = activeTab(), wv = t && document.getElementById('webview-container').querySelector(`webview[tab_id="${t.id}"]`), web = /^https?:/.test(t?.url)
   return html`<aside class="n-sidebar">
     <div class="n-head">
-      <div class=${cls('n-lights', ui.focused && 'focused')}>
-        <button class="n-light close" onClick=${() => chrome.windows.remove(WID)}>${Icon.lightClose}</button>
-        <button class="n-light min" onClick=${() => chrome.windows.update(WID, { state: 'minimized' })}>${Icon.lightMin}</button>
-        <button class="n-light zoom" onClick=${e => chrome.windows.get(WID).then(w => chrome.windows.update(WID, { state: w.state === 'normal' ? (e.altKey ? 'maximized' : 'fullscreen') : 'normal' }))}>${Icon.lightZoom}</button>
-      </div>
+      <div class="n-lights">${[
+        ['#ff5f57', Icon.close, () => chrome.windows.remove(WID)],
+        ['#febc2e', Icon.minus, () => chrome.windows.update(WID, { state: 'minimized' })],
+        ['#28c840', Icon.zoom, e => chrome.windows.get(WID).then(w => chrome.windows.update(WID, { state: w.state === 'normal' ? (e.altKey ? 'maximized' : 'fullscreen') : 'normal' }))],
+      ].map(([c, icon, act]) => html`<button class="n-light" style=${{ '--c': c }} onClick=${act}>${icon}</button>`)}</div>
       <button class="n-btn n-toggle" data-tip="Toggle Sidebar" data-keys="⌘ S" onClick=${toggleSidebar}>${Icon.toggle}</button>
       <button class="n-btn" data-tip="Go Back" data-keys="⌘ [" disabled=${!wv?.canGoBack()} onClick=${() => chrome.tabs.goBack(t.id)}>${Icon.back}</button>
       <button class="n-btn" data-tip="Go Forward" data-keys="⌘ ]" disabled=${!wv?.canGoForward()} onClick=${() => chrome.tabs.goForward(t.id)}>${Icon.forward}</button>
@@ -270,16 +271,16 @@ const Tree = ({ list }) => preview(list, list).map((id, i) => {
   return html`<${item.children ? FolderRow : ItemRow} key=${id} item=${item} list=${list} index=${i}/>`
 })
 
-/** Inline title editor; `onDone` receives the new title (or null when cancelled). */
+/** Inline title editor; `onDone` receives the new title (empty when cancelled with Escape). */
 function Rename({ value, onDone }) {
   const ref = useSelect()
   return html`<input class="n-rename" ref=${ref} value=${value} onBlur=${e => onDone(e.target.value)} onClick=${e => e.stopPropagation()}
-    onKeyDown=${e => e.key === 'Enter' ? e.target.blur() : e.key === 'Escape' && onDone(null)}/>`
+    onKeyDown=${e => { if (e.key === 'Escape') e.target.value = ''; if (e.key === 'Enter' || e.key === 'Escape') e.target.blur() }}/>`
 }
 
 /** A row's title, or its inline editor while renaming; `commit` stores a non-empty new title. */
 const title = (id, text, commit) => ui.renaming === id
-  ? html`<${Rename} value=${text} onDone=${v => { if (ui.renaming !== id) return; ui.renaming = null; v ? commit(v) : emit() }}/>`
+  ? html`<${Rename} value=${text} onDone=${v => { ui.renaming = null; v ? commit(v) : emit() }}/>`
   : html`<span class="n-title">${text}</span>`
 
 /** Trailing buttons shown on hover: audio toggle (when playing), "…" (the row's lazily built menu) and close/unload for live tab `t`. */

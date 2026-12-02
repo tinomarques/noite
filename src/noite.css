@@ -5,10 +5,16 @@
 .n-swiping #app { transition: none; }
 #browser #main { padding: 10px 10px 10px var(--n-w); -webkit-app-region: drag; }
 #browser #webview-container { -webkit-app-region: no-drag; }
-/* Every page (and every pane of a split) is a floating card. */
-#browser .webpageview { border-radius: 6px; corner-shape: superellipse(1.4); overflow: hidden; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .1), 0 1px 3px rgba(0, 0, 0, .1); }
+/*
+ * Every page (and every pane of a split) is a floating card. Pages are separate compositor surfaces that CSS can't clip,
+ * so Vivaldi rounds them with an overlay (#webpage-stack / tile ::after) that paints the corners in the window background,
+ * plus a ::before border: feed both our frame colours, Arc's 6pt radius and a hairline.
+ */
+#browser #webpage-stack { --radius: 6px; --colorBorder: transparent; --browserBackgroundColor: var(--n-bg); --browserBlurredImage: var(--n-bg-img); --browserBackgroundPosition: 0 0; --browserBackgroundRepeat: repeat; --browserBackgroundSize: auto; }
+#browser .webpageview { border-radius: 6px; box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
+#browser .webpageview::before { outline: none !important; }
 #browser #webpage-stack .tiled { gap: 10px; }
-#browser .mosaic-tile, #browser .webpageview::before { display: none !important; }
+#browser .mosaic-tile { display: none !important; }
 #browser .tile .SlideBar { opacity: 0; }
 
 #noite { --sq: superellipse(1.4); font: 13px/1.25 -apple-system, BlinkMacSystemFont, sans-serif; color: var(--n-title); -webkit-font-smoothing: antialiased; }
@@ -23,13 +29,12 @@
   .n-sidebar { position: fixed; z-index: 10; inset: 0 auto 0 0; width: var(--n-sw); display: flex; flex-direction: column; user-select: none; -webkit-app-region: drag; }
   .n-sidebar :is(button, .n-url, .n-fav, .n-row, .n-split, .n-pages, input) { -webkit-app-region: no-drag; }
   .n-resize { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize; -webkit-app-region: no-drag; }
-  .n-head { flex: none; height: 46px; display: flex; align-items: flex-start; padding: 8.25px 7px 0 78px; position: relative; }
-  .n-lights { position: absolute; left: 13.75px; top: 17.5px; display: flex; gap: 11px; }
-  .n-light { width: 12px; height: 12px; border-radius: 50%; background: rgba(var(--n-ink), .1); color: transparent; }
-  .n-lights:is(.focused, :hover) .n-light { box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .12); }
-  .n-lights:is(.focused, :hover) .close { background: #ff5f57; }
-  .n-lights:is(.focused, :hover) .min { background: #febc2e; }
-  .n-lights:is(.focused, :hover) .zoom { background: #28c840; }
+  .n-head { flex: none; height: 46px; display: flex; align-items: flex-start; padding: 8.25px 7px 0 13.75px; }
+  .n-lights { display: flex; gap: 11px; margin: 9.25px 6.25px 0 0; }
+  .n-light { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .12); color: transparent; }
+  .n-light svg { scale: .67; }
+  /* Vivaldi marks unfocused windows with #browser.isblurred: their buttons go grey until hovered, as on macOS. */
+  body:has(#browser.isblurred) .n-lights:not(:hover) .n-light { background: rgba(var(--n-ink), .1); box-shadow: none; }
   .n-lights:hover .n-light { color: rgba(0, 0, 0, .55); }
   .n-light:active { filter: brightness(.85); }
   .n-toggle + .n-btn { margin-left: auto; }
@@ -40,7 +45,7 @@
 
   .n-url { flex: none; margin: 0 8px; height: 36px; padding: 0 5px 0 13px; display: flex; align-items: center; gap: 2px; border-radius: 11px; corner-shape: var(--sq); background: rgba(var(--n-ink), .045); color: rgba(var(--n-ink), .62); font-size: 14px; }
   .n-url:hover { background: rgba(var(--n-ink), .07); }
-  .n-url-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent); }
+  .n-url-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .n-url-btn { width: 26px; height: 26px; border-radius: 6px; color: rgba(var(--n-ink), .5); opacity: 0; transition: opacity .12s; }
   .n-url:hover .n-url-btn { opacity: 1; }
   .n-url-btn:hover { background: rgba(var(--n-ink), .07); color: rgba(var(--n-ink), .7); }
@@ -64,7 +69,7 @@
   .n-row:hover, .n-split:not(.active):hover { background: rgba(255, 255, 255, .22); }
   .n-fav.active, .n-row.active, .n-split.active { background: var(--n-active); box-shadow: inset 0 0 0 2px var(--n-ring), 0 1px 2.5px rgba(0, 0, 0, .1); }
   .n-icon { width: 16px; height: 16px; flex: none; display: flex; align-items: center; justify-content: center; position: relative; color: rgba(var(--n-ink), .58); }
-  .n-title { font-size: 14px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); }
+  .n-title { font-size: 14px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .n-row.unloaded .n-title { color: rgba(var(--n-ink), .5); }
   :is(.n-close, .n-more, .n-audio) { width: 24px; height: 24px; border-radius: 6px; color: rgba(var(--n-ink), .5); }
   :is(.n-close, .n-more) { display: none; }
@@ -84,11 +89,11 @@
   .n-row.drop-into { background: rgba(var(--n-ink), .08); }
 
   .n-divider { height: 14px; margin-bottom: 2px; display: flex; align-items: center; padding: 0 10px; position: relative; flex: none; }
-  .n-divider hr { flex: 1; margin: 0; border: 0; border-top: .5px solid rgba(var(--n-ink), .15); transition: margin .15s; }
+  .n-divider hr { flex: 1; margin: 0; border: 0; border-top: .5px solid rgba(var(--n-ink), .15); clip-path: inset(-1px 0); transition: clip-path .15s; }
   .n-clear { position: absolute; right: 6px; gap: 3px; padding: 0 4px; height: 18px; border-radius: 5px; color: rgba(var(--n-ink), .35); font-size: 11.5px; font-weight: 600; opacity: 0; transition: opacity .15s; }
   .n-clear svg { scale: .9; }
   .n-sidebar:hover .clearable .n-clear { opacity: 1; }
-  .n-sidebar:hover .clearable hr { margin-right: 52px; }
+  .n-sidebar:hover .clearable hr { clip-path: inset(-1px 52px -1px 0); }
   .n-clear:hover { color: rgba(var(--n-ink), .6); }
   .n-newtab .n-title { color: rgba(var(--n-ink), .30); }
 
@@ -108,8 +113,13 @@
   .n-space.active .n-dot { background: rgba(var(--n-ink), .65); }
 
   /* Hidden sidebar: hover the left edge to float it over the page. */
+  .n-edge, .n-catch, .n-peek { -webkit-app-region: no-drag; }
   .n-edge { position: fixed; z-index: 11; inset: 0 auto 0 0; width: 10px; }
-  .n-peek { position: fixed; z-index: 12; inset: 6px auto 6px 6px; width: var(--n-sw); border-radius: 10px; background: var(--n-bg-img), var(--n-bg); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .12), 0 10px 40px rgba(0, 0, 0, .25); animation: n-slide .22s cubic-bezier(.2, .9, .3, 1); overflow: hidden; }
+  .n-catch { position: fixed; z-index: 11; inset: 0; }
+  .n-peek { position: fixed; z-index: 12; inset: 6px auto 6px 6px; width: var(--n-sw); border-radius: 10px; background: var(--n-bg-img), var(--n-bg); overflow: hidden;
+    box-shadow: 0 0 0 .5px rgba(0, 0, 0, .12), 0 10px 40px rgba(0, 0, 0, .25); transform: translateX(calc(-100% - 12px)); visibility: hidden;
+    transition: transform .26s cubic-bezier(.4, 0, 1, 1), visibility 0s .26s; }
+  .n-peek.open { transform: none; visibility: visible; transition: transform .34s cubic-bezier(.2, .95, .3, 1.02), visibility 0s; }
   .n-peek .n-sidebar { position: absolute; inset: 0; width: auto; }
 
   /* Empty space: a blank card over a page that belongs to another space. */
@@ -226,6 +236,5 @@
   .n-dark & .n-seg button.on { background: rgba(255, 255, 255, .92); color: #1d1d1f; }
   .n-dark & :is(.n-arch-day, .n-arch-empty) { color: rgba(255, 255, 255, .45); }
 }
-@keyframes n-slide { from { transform: translateX(-105%); } }
 @keyframes n-pop { from { opacity: 0; scale: .97; } }
 @keyframes n-fade { from { opacity: 0; } }
