@@ -1,10 +1,13 @@
 /* Vivaldi's own chrome is replaced by ours. */
 #browser #header, #browser .mainbar, #browser #panels-container, #browser #footer, #browser .bookmark-bar, #browser #tabs-tabbar-container { display: none !important; }
 #browser, #browser #main, #browser .inner, #browser #webview-container, #browser #webpage-stack { background: transparent !important; }
+/* The page's left edge (--n-w) is animated once, on :root: the page card, sidebar, empty/archive cards and overlays all derive from it, so they move as one. */
+@property --n-w { syntax: '<length>'; inherits: true; initial-value: 274px; }
+:root { transition: --n-w var(--dur-snap) var(--ease-out); }
 #app { background: var(--n-bg-img), var(--n-bg); transition: background-color var(--dur-snap) var(--ease-out); }
-#browser #main { padding: var(--sp-card) var(--sp-card) var(--sp-card) var(--n-w); -webkit-app-region: drag; transition: padding-left var(--dur-snap) var(--ease-out); }
+#browser #main { padding: var(--sp-card) var(--sp-card) var(--sp-card) var(--n-w); -webkit-app-region: drag; }
 /* While a gesture drives the frame directly (swipe, resize, theme drag), nothing eases behind it. */
-.n-live :is(#app, #browser #main, #noite .n-sidebar) { transition: none !important; }
+:root.n-live, .n-live :is(#app, #noite .n-sidebar) { transition: none !important; }
 #browser #webview-container { -webkit-app-region: no-drag; }
 /*
  * Every page (and every pane of a split) is a floating card. Pages are separate compositor surfaces that CSS can't clip,
@@ -41,7 +44,7 @@
   --sys-accent: #2c62f6;
   --dur-in: 100ms; --dur-out: 75ms; --dur-snap: 110ms; --dur-flow: 230ms;
   --ease-out: cubic-bezier(.2, .9, .3, 1); --ease-flow: cubic-bezier(.35, 0, .25, 1);
-  --a-tile: var(--a1); interpolate-size: allow-keywords;
+  --a-tile: var(--a1);
 }
 :root.n-dark { --ink: 255, 255, 255; --lift-hover: .07; --lift-active: .16; --a-tile: .12; --sh-panel: var(--sh-hair), 0 30px 80px rgba(0, 0, 0, .5); }
 
@@ -64,14 +67,19 @@
   :is(.n-pal-row.sel, .n-pbtn.primary, .n-tip) kbd { background: rgba(var(--ink), var(--a10)); color: var(--paper); }
   .n-keys { display: flex; gap: 3px; }
 
-  /* Sidebar */
-  /* One sidebar, three modes: docked; hidden (slid out with the page edge); floating over the page while peeking. */
+  /*
+   * One sidebar, three modes. Docked (and hiding): its right edge rides the page's left edge (--n-w). Once hidden it
+   * becomes a floating panel parked off-screen, which slides in over the page while peeking. It paints the frame
+   * background itself (window-anchored, so seamless): pages resize a frame behind CSS and must never show through it.
+   */
   .n-sidebar { position: fixed; z-index: 10; inset: 0 auto 0 0; width: var(--n-sw); display: flex; flex-direction: column; user-select: none; -webkit-app-region: drag;
-    transition: transform var(--dur-snap) var(--ease-out), visibility 0s; }
-  /* Docked → hidden: its right edge stays glued to the page's sliding left edge; a floating one slides fully out. */
-  .n-sidebar.hidden { transform: translateX(calc(var(--sp-card) - 100%)); visibility: hidden; transition: transform var(--dur-snap) var(--ease-out), visibility 0s var(--dur-snap); }
-  .n-sidebar.hidden.float { transform: translateX(calc(-100% - 2 * var(--sp-float))); }
-  .n-sidebar.float { z-index: 12; inset: var(--sp-float) auto var(--sp-float) var(--sp-float); border-radius: var(--r4); background: var(--n-bg-img), var(--n-bg); overflow: hidden; box-shadow: var(--sh-float); -webkit-app-region: no-drag; }
+    background: var(--n-bg-img), var(--n-bg); background-attachment: fixed; translate: calc(var(--n-w) - var(--n-sw)) 0;
+    transition: background-color var(--dur-snap) var(--ease-out), content-visibility 0s allow-discrete; }
+  .n-sidebar.float { z-index: 12; inset: var(--sp-float) auto var(--sp-float) var(--sp-float); translate: none; border-radius: var(--r4); overflow: hidden; box-shadow: var(--sh-float); -webkit-app-region: no-drag;
+    transition: transform var(--dur-snap) var(--ease-out), background-color var(--dur-snap) var(--ease-out), content-visibility 0s allow-discrete; }
+  /* Contents stay visible until the slide ends (delays follow each mode's transition list). */
+  .n-sidebar.hidden { content-visibility: hidden; transition-delay: 0s, var(--dur-snap); }
+  .n-sidebar.float.hidden { transform: translateX(calc(-100% - 2 * var(--sp-float))); transition-delay: 0s, 0s, var(--dur-snap); }
   /* One drag-exempt region per section (not per row): macOS rebuilds the window's drag shape from every region after layout. */
   .n-sidebar :is(.n-head button, .n-url, .n-favs, .n-pages, .n-foot button) { -webkit-app-region: no-drag; }
   .n-resize { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize; -webkit-app-region: no-drag; }
@@ -99,17 +107,14 @@
 
   /* Fields and tiles: a resting ink fill that deepens on hover. */
   :is(.n-url, .n-fav) { border-radius: 11px; corner-shape: var(--sq); &:hover { background: rgba(var(--ink), var(--a2)); } }
-  .n-url { background: rgba(var(--ink), var(--a1)); }
-  .n-fav { background: rgba(var(--ink), var(--a-tile)); }
-  .n-url { flex: none; margin: 0 var(--sp-inset); height: 36px; padding: 0 5px 0 13px; display: flex; align-items: center; gap: 2px; color: rgba(var(--ink), var(--a9)); font-size: var(--fs3); }
+  .n-url { background: rgba(var(--ink), var(--a1)); flex: none; margin: 0 var(--sp-inset); height: 36px; padding: 0 5px 0 13px; display: flex; align-items: center; gap: 2px; color: rgba(var(--ink), var(--a9)); font-size: var(--fs3); }
   .n-url-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .n-url-btn { opacity: 0; transition: opacity var(--dur-out); }
-  .n-url:hover .n-url-btn { transition-duration: var(--dur-in); }
-  .n-url:hover .n-url-btn { opacity: 1; }
+  .n-url:hover .n-url-btn { opacity: 1; transition-duration: var(--dur-in); }
   .n-url.empty { gap: var(--sp-inset); color: rgba(var(--ink), var(--a7)); }
 
   .n-favs { flex: none; display: grid; gap: var(--sp-inset); margin: var(--sp-inset) var(--sp-inset) 0; }
-  .n-fav { height: 47px; display: flex; align-items: center; justify-content: center; position: relative; }
+  .n-fav { background: rgba(var(--ink), var(--a-tile)); height: 47px; display: flex; align-items: center; justify-content: center; position: relative; }
   .n-fav-audio { position: absolute; right: 6px; top: 5px; color: rgba(var(--ink), var(--a7)); scale: .75; }
   .n-favicon { width: var(--icon); height: var(--icon); display: block; flex: none; color: rgba(var(--ink), var(--a7)); }
   .dragging { opacity: .35; }
@@ -143,14 +148,14 @@
   .n-chevron { transition: transform var(--dur-flow) var(--ease-flow); }
   .n-folder.open > .n-row .n-chevron { transform: rotate(90deg); }
   /* Children slide out from under the folder row (revealed by its clip edge), closing the same way. */
-  .n-children { padding-left: var(--icon); overflow: clip; transition: height var(--dur-flow) var(--ease-flow); }
-  .n-folder:not(.open) > .n-children { height: 0; }
+  .n-children { padding-left: var(--icon); overflow: clip; interpolate-size: allow-keywords; transition: height var(--dur-flow) var(--ease-flow), content-visibility var(--dur-flow) allow-discrete; }
+  .n-folder:not(.open) > .n-children { height: 0; content-visibility: hidden; }
   .n-row.drop-into { background: color-mix(in srgb, var(--n-accent) 30%, transparent); }
 
   .n-divider { height: 16px; margin-bottom: 1px; display: flex; align-items: center; padding: 0 var(--sp-card); position: relative; flex: none; }
   .n-divider hr { flex: 1; margin: -1px 0 0; border: 0; border-top: .5px solid rgba(var(--ink), var(--a4)); clip-path: inset(-1px 0); transition: clip-path var(--dur-out); }
   .n-clear { position: absolute; right: 6px; gap: 3px; padding: 0 4px; height: 18px; border-radius: var(--r1); color: rgba(var(--ink), var(--a6)); font-size: var(--fs1); font-weight: 600; opacity: 0; transition: opacity var(--dur-out); }
-  .n-sidebar:hover .clearable :is(hr, .n-clear) { transition-duration: calc(var(--dur-in) * 1.3); }
+  .n-sidebar:hover .clearable :is(hr, .n-clear) { transition-duration: var(--dur-in); }
   .n-clear svg { scale: .9; }
   .n-sidebar:hover .clearable .n-clear { opacity: 1; }
   .n-sidebar:hover .clearable hr { clip-path: inset(-1px 52px -1px 0); }
@@ -166,7 +171,7 @@
   .n-foot .n-btn svg[width="11.5"] { width: 14px; height: 14px; }
   .n-spaces { flex: 1; display: flex; justify-content: center; }
   .n-space { width: 34px; height: 32px; }
-  .n-emoji { font-size: var(--icon); filter: grayscale(1); opacity: .5; transition: filter var(--dur-snap), opacity var(--dur-snap); }
+  .n-emoji { font-size: var(--icon); filter: grayscale(1); opacity: .5; transition: filter var(--dur-in), opacity var(--dur-in); }
   .n-space.active .n-emoji { filter: none; opacity: 1; }
   .n-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(var(--ink), var(--a5)); }
   .n-space.active .n-dot { background: rgba(var(--ink), var(--a9)); }
@@ -177,16 +182,15 @@
   .n-catch { inset: 0 auto 0 calc(var(--sp-float) + var(--n-sw)); width: 72px; }
 
   /* Page-area surfaces: the blank card of an empty space, and the archive. */
-  :is(.n-empty, .n-archive) { position: fixed; z-index: 5; inset: var(--sp-card) var(--sp-card) var(--sp-card) var(--n-w); border-radius: var(--r2); box-shadow: var(--sh-tile); transition: left var(--dur-snap) var(--ease-out); }
+  :is(.n-empty, .n-archive) { position: fixed; z-index: 5; inset: var(--sp-card) var(--sp-card) var(--sp-card) var(--n-w); border-radius: var(--r2); box-shadow: var(--sh-tile); }
 
-  /* Modals: command bar, prompt, theme editor — paper, one radius, one shadow, one entrance. */
-  /* Modals: the scrim washes the window in the space colour (fading in and out); panels appear and vanish at once. */
-  :is(.n-scrim, .n-dismiss) { position: fixed; z-index: 100; inset: 0; -webkit-app-region: no-drag; }
-  .n-scrim { background: color-mix(in srgb, var(--n-bg) 55%, transparent); opacity: 0; pointer-events: none; transition: opacity var(--dur-out); }
-  .n-scrim.on { opacity: 1; pointer-events: auto; transition-duration: var(--dur-in); }
-  :is(.n-palette, .n-prompt, .n-theme) { z-index: 101; border-radius: 13px; corner-shape: var(--sq); box-shadow: var(--sh-panel); }
+  /* Modals: one scrim catches outside clicks and, for the command bar and prompts, washes the window in the space colour (fading in and out); panels appear and vanish at once. */
+  .n-scrim { position: fixed; z-index: 100; inset: 0; -webkit-app-region: no-drag; background: color-mix(in srgb, var(--n-bg) 55%, transparent); opacity: 0; pointer-events: none; transition: opacity var(--dur-out); }
+  .n-scrim.catch { pointer-events: auto; }
+  .n-scrim.wash { opacity: 1; transition-duration: var(--dur-in); }
+  :is(.n-palette, .n-prompt, .n-theme) { position: fixed; z-index: 100; border-radius: 13px; corner-shape: var(--sq); box-shadow: var(--sh-panel); }
 
-  .n-palette { position: fixed; left: 50%; top: 32%; width: min(768px, 90vw); translate: -50% 0; background: color-mix(in srgb, var(--n-accent) 4%, var(--paper)); overflow: hidden; }
+  .n-palette { left: 50%; top: 32%; width: min(768px, 90vw); translate: -50% 0; background: color-mix(in srgb, var(--n-accent) 4%, var(--paper)); overflow: hidden; }
   .n-pal-input { display: flex; align-items: center; height: 68px; padding: 0 20px 0 24px; gap: 12px; }
   .n-pal-input input { all: unset; flex: 1; min-width: 0; font-size: var(--fs5); color: inherit; caret-color: var(--n-accent); }
   .n-pal-input input::placeholder { color: rgba(var(--ink), var(--a6)); }
@@ -208,7 +212,7 @@
   .n-pal-switch { display: flex; align-items: center; gap: var(--sp-inset); font-weight: 500; font-size: var(--fs2); white-space: nowrap; }
   .n-pal-switch kbd { width: var(--btn-sm); height: var(--btn-sm); }
 
-  .n-prompt { position: fixed; left: 50%; top: 38%; translate: -50% -50%; width: 360px; padding: 22px 22px 18px; }
+  .n-prompt { left: 50%; top: 38%; translate: -50% -50%; width: 360px; padding: 22px 22px 18px; }
   .n-prompt-title { font-size: var(--fs4); font-weight: 600; margin-bottom: 14px; }
   .n-prompt input { all: unset; display: block; width: 100%; height: 34px; padding: 0 var(--sp-card); border-radius: var(--r2); box-shadow: inset 0 0 0 1px rgba(var(--ink), var(--a4)); font-size: var(--fs3); }
   .n-prompt input:focus { box-shadow: inset 0 0 0 1px rgba(var(--ink), var(--a4)), 0 0 0 3px color-mix(in srgb, var(--sys-accent) 30%, transparent); }
@@ -228,7 +232,7 @@
   .n-toast { z-index: 150; top: 22px; left: calc((100vw + var(--n-w) - var(--sp-card)) / 2); translate: -50% 0; padding: var(--sp-inset) 14px; animation: n-fade var(--dur-in); }
 
   /* Theme editor */
-  .n-theme { position: fixed; top: var(--sp-card); left: calc(var(--n-w) + 4px); width: 366px; padding: var(--sp-card); color: rgba(var(--ink), var(--a8)); }
+  .n-theme { top: var(--sp-card); left: calc(var(--n-w) + 4px); width: 366px; padding: var(--sp-card); color: rgba(var(--ink), var(--a8)); }
   .n-pad { position: relative; height: 350px; border-radius: var(--r4); overflow: hidden;
     background: radial-gradient(rgba(var(--ink), var(--a4)) .75px, transparent 1.15px) 0 0 / 7px 7px, radial-gradient(closest-side, rgba(255, 255, 255, .92), rgba(255, 255, 255, .25)),
       conic-gradient(from 90deg, hsl(0 85% 72%), hsl(60 85% 72%), hsl(120 85% 72%), hsl(180 85% 72%), hsl(240 85% 72%), hsl(300 85% 72%), hsl(360 85% 72%)); }

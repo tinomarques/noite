@@ -26,9 +26,9 @@ function stepTab(d) {
 }
 
 /** Hides or shows the sidebar (the page card then fills the window). */
-const toggleSidebar = () => { S.hidden = !S.hidden; ui.peek = ui.floated = false; save() }
+const toggleSidebar = () => { S.hidden = !S.hidden; ui.peek = null; save() }
 
-let peekTimer, inPeek = false
+let peekTimer
 /**
  * Arc's hidden-sidebar peek: touching the window's left edge slides the sidebar in over the page at once; moving off it
  * slides it away after a short grace period (re-entering cancels), but never while the pointer is on it, one of its
@@ -37,8 +37,8 @@ let peekTimer, inPeek = false
  */
 function peek(open, now) {
   clearTimeout(peekTimer)
-  if (open) return ui.peek || setUi({ peek: true, floated: true })
-  peekTimer = setTimeout(() => ui.menu || drag.key != null || inPeek || setUi({ peek: false }), now ? 0 : TIMING.grace)
+  if (open) return ui.peek || setUi({ peek: true })
+  peekTimer = setTimeout(() => ui.menu || drag.key != null || document.querySelector('.n-sidebar:hover') || setUi({ peek: false }), now ? 0 : TIMING.grace)
 }
 
 /**
@@ -101,10 +101,10 @@ function App() {
   const t = activeTab(), ts = t && tabSpace(t), d = ui.dialog, dsp = d && S.spaces.find(s => s.id === d.id), prompt = dsp && d.kind !== 'theme'
   return html`
     ${S.hidden && html`<div class="n-edge" onMouseEnter=${() => peek(true)} onDragEnter=${() => peek(true)}/>`}
-    ${S.hidden && ui.peek && html`<div class="n-catch" onMouseEnter=${() => peek(false)} onMouseDown=${() => peek(false, true)} onWheel=${() => peek(false, true)}/>`}
+    ${ui.peek && html`<div class="n-catch" onMouseEnter=${() => peek(false)} onMouseDown=${() => peek(false, true)} onWheel=${() => peek(false, true)}/>`}
     <${Sidebar}/>
     ${ui.archive ? html`<${ArchiveView}/>` : (!t || (ts !== S.space && ts !== null)) && html`<div class="n-empty"/>`}
-    <div class=${cls('n-scrim', (ui.palette || prompt) && 'on')} onMouseDown=${() => setUi({ palette: null, dialog: null })}/>
+    <div class=${cls('n-scrim', (ui.palette || dsp) && 'catch', (ui.palette || prompt) && 'wash')} onMouseDown=${() => setUi({ palette: null, dialog: null })}/>
     ${ui.palette && html`<${Palette} key=${ui.palette.mode} ...${ui.palette}/>`}
     ${dsp && (prompt ? html`<${Prompt} key=${d.kind} kind=${d.kind} sp=${dsp}/>` : html`<${ThemeEditor} sp=${dsp}/>`)}
     ${ui.toast && html`<div class="n-toast">${ui.toast}</div>`}
@@ -129,11 +129,22 @@ async function main() {
   wp.setControlButtonsPosition(WID, 'hidden')
   cleanups.push(() => { core.noiteWindows.delete(WID); wp.setControlButtonsPosition(WID, 'mediumPadding') })
   await load()
+  if (S.hidden) ui.peek = false
   watchTabs()
   refresh()
   claimPrefs()
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'noite' }))
   render(html`<${App}/>`, root)
+  // Once the frame finishes hiding the sidebar, it becomes a floating panel parked off-screen, ready to peek: switched
+  // with transitions suspended (style flushed before resuming) so the parking itself never animates into view.
+  const parked = e => {
+    if (e.propertyName !== '--n-w' || !S.hidden || ui.peek != null) return
+    document.documentElement.classList.add('n-live')
+    setUi({ peek: false })
+    setTimeout(() => { getComputedStyle(document.querySelector('.n-sidebar')).transform; document.documentElement.classList.remove('n-live') })
+  }
+  document.documentElement.addEventListener('transitionend', parked)
+  cleanups.push(() => document.documentElement.removeEventListener('transitionend', parked))
   const archiver = setInterval(autoArchive, 60e3)
   window.noite = { destroy: () => { cleanups.forEach(f => f()); clearInterval(archiver); render(null, root); root.remove(); style.remove() } }
 }

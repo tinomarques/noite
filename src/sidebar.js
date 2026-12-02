@@ -22,13 +22,14 @@ function useSelect() {
   return ref
 }
 
-/** Routes a pointer drag starting at `e` to `f` (also called for the initial point), then `up` on release. */
+/** Routes a pointer drag starting at `e` to `f` (also called for the initial point) with the frame in live mode (no easing behind it), then `up` on release. */
 function track(e, f, up) {
-  const el = e.currentTarget
+  const el = e.currentTarget, root = document.documentElement.classList
   el.setPointerCapture(e.pointerId)
+  root.add('n-live')
   f(e)
   el.onpointermove = f
-  el.onpointerup = () => { el.onpointermove = null; up?.() }
+  el.onpointerup = () => { el.onpointermove = null; root.remove('n-live'); up() }
 }
 
 /** Returns Arc's short URL label: the host without "www.", or the full URL for non-web pages. */
@@ -97,23 +98,27 @@ const draggable = (key, list, index, intoFolder) => ({
 /** Drop target for an empty list (or the space below a list's rows). */
 const dropZone = (list, index) => ({ onDragOver: e => drag.key != null && (e.preventDefault(), hover(list, index)), onDrop: drop })
 
+let flowTiming
 /**
  * Reflows children of `ref` (rows closing, opening, reordering, drag gaps): whenever the set or order of [data-key]
- * children changes, each slides from its previous layout position to its new one (FLIP: compositor-only transforms,
- * timed by the --dur-flow / --ease-flow tokens). Positions are layout offsets, so scrolling doesn't skew them.
+ * children changes, each visible one slides from its previous layout position to its new one (FLIP: compositor-only
+ * transforms, timed by the --dur-flow / --ease-flow tokens). Positions are layout offsets, so scrolling doesn't skew
+ * them; a falsy ref (an inactive page) forgets them, so it never animates from stale positions.
  */
 function useFlip(ref) {
-  const prev = useRef({ sig: '', at: new Map() })
+  const prev = useRef(new Map())
   useLayoutEffect(() => {
-    const els = [...ref.current?.querySelectorAll('[data-key]') ?? []], sig = els.map(el => el.dataset.key).join()
-    if (sig === prev.current.sig) return
-    const at = new Map(els.map(el => [el.dataset.key, [el.offsetLeft, el.offsetTop]])), css = getComputedStyle(document.documentElement)
-    const timing = { duration: parseFloat(css.getPropertyValue('--dur-flow')), easing: css.getPropertyValue('--ease-flow') }
-    for (const el of els) {
-      const [x, y] = at.get(el.dataset.key), old = prev.current.at.get(el.dataset.key)
-      if (old && (old[0] !== x || old[1] !== y)) el.animate([{ transform: `translate(${old[0] - x}px, ${old[1] - y}px)` }, { transform: 'none' }], timing)
-    }
-    prev.current = { sig, at }
+    if (!ref) return prev.current = new Map()
+    const els = [...ref.current?.querySelectorAll('[data-key]') ?? []], keys = els.map(el => el.dataset.key)
+    if (keys.join() === [...prev.current.keys()].join()) return
+    const at = new Map(els.map((el, i) => [keys[i], [el.offsetLeft, el.offsetTop]])), top = ref.current.scrollTop, bottom = top + ref.current.clientHeight
+    const css = flowTiming ? null : getComputedStyle(document.documentElement)
+    flowTiming ??= { duration: parseFloat(css.getPropertyValue('--dur-flow')), easing: css.getPropertyValue('--ease-flow') }
+    els.forEach((el, i) => {
+      const [x, y] = at.get(keys[i]), old = prev.current.get(keys[i])
+      if (old && (old[0] !== x || old[1] !== y) && y < bottom && y + el.offsetHeight > top) el.animate([{ transform: `translate(${old[0] - x}px, ${old[1] - y}px)` }, { transform: 'none' }], flowTiming)
+    })
+    prev.current = at
   })
 }
 
@@ -129,9 +134,9 @@ const tabItem = id => { const t = liveTab(id); return { id, url: t.url, title: t
 
 /** The sidebar: window controls, URL field, favourites, swipeable space pages and the space bar. */
 function Sidebar() {
-  const t = activeTab(), wv = webviewOf(t), web = /^https?:/.test(t?.url), floating = S.hidden && ui.floated
-  return html`<aside class=${cls('n-sidebar', S.hidden && !ui.peek && 'hidden', floating && 'float')}
-      onMouseEnter=${() => S.hidden && (inPeek = true, peek(true))} onMouseLeave=${() => S.hidden && (inPeek = false, peek(false))}>
+  const t = activeTab(), wv = webviewOf(t), web = /^https?:/.test(t?.url)
+  return html`<aside class=${cls('n-sidebar', S.hidden && !ui.peek && 'hidden', S.hidden && ui.peek != null && 'float')}
+      onMouseEnter=${() => S.hidden && peek(true)} onMouseLeave=${() => S.hidden && peek(false)}>
     <div class="n-head">
       <div class="n-lights">${[
         ['#ff5f57', Icon.close, () => chrome.windows.remove(WID)],
@@ -156,14 +161,10 @@ function Sidebar() {
   </aside>`
 }
 
-/** The favourites grid (global across spaces), up to four tiles per row. */
-/** Drags the sidebar's right edge: the sidebar and the page's left edge follow live (direct writes), then the width persists. */
-function resize(e) {
-  const aside = e.target.parentNode.style, main = document.getElementById('main').style, root = document.documentElement.classList
-  root.add('n-live')
-  track(e, m => { S.width = clamp(m.clientX, 200, 480); aside.width = main.paddingLeft = `${S.width}px` }, () => { root.remove('n-live'); aside.removeProperty('width'); main.removeProperty('padding-left'); save() })
-}
+/** Drags the sidebar's right edge: the sidebar and everything riding the page edge follow live, then the width persists. */
+const resize = e => track(e, m => { S.width = clamp(m.clientX, 200, 480); ['--n-sw', '--n-w'].forEach(k => document.documentElement.style.setProperty(k, `${S.width}px`)) }, save)
 
+/** The favourites grid (global across spaces), up to four tiles per row. */
 function Favorites() {
   const ref = useRef()
   useFlip(ref)
@@ -240,31 +241,26 @@ let swipe0 = null, swipeTimer
 function swipe(e) {
   if (!swipe0 && Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return
   e.preventDefault()
-  const g = swipe0 ??= { x: 0, strip: e.currentTarget.firstChild, w: e.currentTarget.clientWidth, i: S.spaces.indexOf(space()), bg: themeVars(space())['--n-bg'], app: document.getElementById('app').style, stack: document.getElementById('webpage-stack').style }
+  const g = swipe0 ??= (document.documentElement.classList.add('n-live'), { x: 0, strip: e.currentTarget.firstChild, w: e.currentTarget.clientWidth, i: S.spaces.indexOf(space()), bg: themeVars(space())['--n-bg'],
+    // Only the consumers of the frame colour (window and sidebar backgrounds, page-corner masks) are painted: no inherited-variable recalc.
+    paint: (c, app = document.getElementById('app').style, side = e.currentTarget.closest('.n-sidebar').style, stack = document.getElementById('webpage-stack').style) => {
+      app.backgroundColor = side.backgroundColor = c
+      stack.setProperty('--browserBackgroundColor', c)
+    } })
   g.x = clamp(g.x - e.deltaX * (S.spaces[g.i + (g.x > 0 ? -1 : 1)] ? 1 : .3), -g.w, g.w)
   const other = S.spaces[g.i - Math.sign(g.x)]
   g.strip.classList.remove('settle')
   g.strip.style.transform = `translateX(calc(${-100 * g.i}% + ${g.x}px))`
-  document.documentElement.classList.add('n-live')
-  // Only the two consumers of the frame colour (window background, page-corner masks) are written: no inherited-variable recalc.
-  const bg = other ? `color-mix(in srgb, ${(g[other.id] ??= themeVars(other)['--n-bg'])} ${Math.abs(g.x) / g.w * 100}%, ${g.bg})` : g.bg
-  g.app.backgroundColor = bg
-  g.stack.setProperty('--browserBackgroundColor', bg)
+  g.paint(other ? `color-mix(in srgb, ${(g[other.id] ??= themeVars(other)['--n-bg'])} ${Math.abs(g.x) / g.w * 100}%, ${g.bg})` : g.bg)
   clearTimeout(swipeTimer)
   swipeTimer = setTimeout(() => {
     swipe0 = null
     g.strip.classList.add('settle')
     document.documentElement.classList.remove('n-live')
-    const next = Math.abs(g.x) > g.w * .25 && other, unset = () => { g.app.removeProperty('background-color'); g.stack.removeProperty('--browserBackgroundColor') }
-    if (!next) {
-      unset()
-      return g.strip.style.transform = `translateX(${-100 * g.i}%)`
-    }
-    // Glide to the target colour, keeping it inline until the new space's variables have rendered (no flash back).
-    g.app.backgroundColor = g[other.id]
-    g.stack.setProperty('--browserBackgroundColor', g[other.id])
-    setSpace(other.id)
-    setTimeout(unset)
+    // Snapping on: glide to the target colour, kept inline until the new space's variables have rendered (no flash back).
+    if (Math.abs(g.x) > g.w * .25 && other) g.paint(g[other.id]), setSpace(other.id)
+    else g.strip.style.transform = `translateX(${-100 * g.i}%)`
+    setTimeout(() => g.paint(''))
   }, TIMING.swipeIdle)
 }
 
@@ -319,7 +315,7 @@ const rowButtons = (entries, t, pinned) => html`
   <button class="n-more" data-tip="More" onClick=${e => menu(e, entries(), e.currentTarget)}>${Icon.more}</button>
   ${t && html`<button class="n-close" data-tip=${pinned ? 'Close and Keep Pinned' : 'Archive this tab'} data-keys="⌘ W" onClick=${e => { e.stopPropagation(); close(t) }}>${pinned ? Icon.minus : Icon.close}</button>`}`
 
-/** A pinned folder row and, when open, its children. */
+/** A pinned folder row and its children (revealed while open). */
 function FolderRow({ item, list, index }) {
   const entries = [['Rename…', rename(item.id)], ['New Folder Inside', () => addFolder(item.children)], '-', ['Delete Folder', () => unpin(item.id)]]
   return html`<div data-key=${item.id} class=${cls('n-folder', item.open && 'open')}>

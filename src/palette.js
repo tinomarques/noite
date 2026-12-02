@@ -123,28 +123,25 @@ function ThemeEditor({ sp }) {
   const [page, setPage] = useState(0)
   const set = patch => { Object.assign(sp, patch); save() }
   const live = patch => { Object.assign(sp, patch); emit() }
-  // Live drags skip the frame's colour transition so it tracks the pointer; they persist on release.
-  const liveDrag = (e, f) => { document.documentElement.classList.add('n-live'); track(e, f, () => { document.documentElement.classList.remove('n-live'); save() }) }
   const R = 150, at = c => { const [h, s] = hsl(rgb(c)); return [Math.cos(h * Math.PI / 180) * s / 100 * R, Math.sin(h * Math.PI / 180) * s / 100 * R] }
   const dragDot = i => e => {
     const pad = e.currentTarget.parentElement.getBoundingClientRect()
-    liveDrag(e, m => {
+    track(e, m => {
       const x = m.clientX - pad.left - pad.width / 2, y = m.clientY - pad.top - pad.height / 2, colors = sp.colors.slice()
       colors[i] = hex((Math.atan2(y, x) * 180 / Math.PI + 360) % 360, Math.min(1, Math.hypot(x, y) / R), clamp(hsl(rgb(sp.colors[i]))[2] / 100, .3, .75))
       live({ colors })
-    })
+    }, save)
   }
   const dial = e => {
     const r = e.currentTarget.getBoundingClientRect()
-    liveDrag(e, m => live({ intensity: clamp(((Math.atan2(m.clientX - r.left - r.width / 2, r.top + r.height / 2 - m.clientY) * 180 / Math.PI + 510) % 360) / 300, 0, 1) }))
+    track(e, m => live({ intensity: clamp(((Math.atan2(m.clientX - r.left - r.width / 2, r.top + r.height / 2 - m.clientY) * 180 / Math.PI + 510) % 360) / 300, 0, 1) }), save)
   }
   const slide = e => {
     const r = e.currentTarget.getBoundingClientRect()
-    liveDrag(e, m => live({ grain: clamp((m.clientX - r.left) / r.width, 0, 1) }))
+    track(e, m => live({ grain: clamp((m.clientX - r.left) / r.width, 0, 1) }), save)
   }
   const wave = Array.from({ length: 41 }, (_, i) => `${i * 5.75},${10 + Math.sin(i * .9) * (1.5 + sp.grain * 3.5)}`).join(' ')
-  return html`<div class="n-dismiss" onMouseDown=${() => setUi({ dialog: null })}/>
-    <div class="n-theme">
+  return html`<div class="n-theme">
       <div class="n-pad">
         <div class="n-modes">${[['auto', Icon.sparkle, 'Automatic'], ['light', Icon.sun, 'Light'], ['dark', Icon.moon, 'Dark']].map(([m, ic, tip]) =>
           html`<button class=${cls(sp.mode === m && 'on')} data-tip=${tip} onClick=${() => set({ mode: m })}>${ic}</button>`)}</div>
