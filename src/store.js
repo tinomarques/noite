@@ -125,6 +125,9 @@ const activate = t => chrome.tabs.update(t.id, { active: true })
 /** Focuses an item's tab, loading its saved URL when it has none. */
 const openItem = item => liveTab(item.id) ? activate(liveTab(item.id)) : create(item.url, { item: item.id })
 
+/** Archives a space's Today tabs except the selected one (Arc's "Clear"). */
+const clearToday = id => today(id).filter(t => !t.active).forEach(t => close(t))
+
 /**
  * Closes a tab after selecting the row below it (or above, for the last row), as Arc does.
  * Unpinned tabs land in the archive (see watchTabs); pinned ones just unload and stay in the sidebar.
@@ -138,8 +141,8 @@ async function close(t, auto = false) {
     closing.set(t.id, c)
     setTabs(tabs.filter(x => x !== t))
     emit()
-    // Discarded or crashed tabs can't be captured; the archive then falls back to Vivaldi's own thumbnail.
-    c.thumb = await vivaldi.thumbnails.captureTab(t.id, { width: 480, height: 300, encodeFormat: 'jpg', encodeQuality: 60, saveToDisk: false }).catch(() => null)
+    // Captured at the page's own shape, tall enough for the archive's portrait tiles. Discarded or crashed tabs can't be captured; the archive then falls back to Vivaldi's own thumbnail.
+    c.thumb = await vivaldi.thumbnails.captureTab(t.id, { width: Math.round(800 * t.width / t.height), height: 800, encodeFormat: 'jpg', encodeQuality: 60, saveToDisk: false }).catch(() => null)
   }
   await chrome.tabs.remove(t.id)
 }
@@ -260,7 +263,8 @@ function watchTabs() {
     closing.delete(id)
     if (isWindowClosing || !t || t.meta.item || /^(chrome|vivaldi|about):/.test(t.url)) return
     const a = { id: uid(), url: t.url, title: t.title, space: t.meta.space, at: Date.now(), auto: !!c?.auto }
-    archived = [a, ...archived].slice(0, 1000)
+    archived = [a, ...archived]
+    chrome.storage.local.remove(archived.splice(1000).map(x => `thumb.${x.id}`))
     saveArchive()
     if (thumb) chrome.storage.local.set({ [`thumb.${a.id}`]: thumb })
   })

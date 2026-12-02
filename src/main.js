@@ -5,6 +5,7 @@ const KEYS = {
   'meta+s': () => toggleSidebar(),
   'meta+d': () => { const t = activeTab(); t && (t.meta.item ? unpin(t.meta.item) : pin(t)) },
   'shift+meta+c': () => activeTab() && copy(activeTab().url),
+  'shift+meta+k': () => clearToday(S.space),
   'ctrl+shift+=': () => activeTab() && openPalette('split', activeTab()),
   'ctrl+shift+-': () => activeTab()?.ext.tiling && unsplit(activeTab()),
   'alt+meta+left': () => stepSpace(-1),

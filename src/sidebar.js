@@ -272,11 +272,11 @@ function Page({ sp, near }) {
   const ref = useRef()
   useFlip(sp.id === S.space && ref)
   if (!near) return html`<div class="n-page"/>`
-  const rows = today(sp.id), keys = preview('today', rows.map(t => t.id)), pinned = S.pinned[sp.id]
+  const rows = today(sp.id), stale = rows.some(t => !t.active), keys = preview('today', rows.map(t => t.id)), pinned = S.pinned[sp.id]
   return html`<div class="n-page" ref=${ref}>
     <${Tree} list=${pinned}/>
-    <div class=${cls('n-divider', rows.length > 0 && 'clearable')} ...${dropZone(pinned, pinned.length)}>
-      <hr/>${rows.length > 0 && html`<button class="n-clear" onClick=${() => rows.forEach(t => close(t))}>${Icon.clear}<span>Clear</span></button>`}
+    <div class=${cls('n-divider', stale && 'clearable')} ...${dropZone(pinned, pinned.length)}>
+      <hr/>${stale && html`<button class="n-clear" data-tip="Clear unselected Today tabs" data-keys="⇧ ⌘ K" onClick=${() => clearToday(sp.id)}>Clear</button>`}
     </div>
     <div class="n-row n-newtab" onClick=${() => openPalette('new')}><span class="n-icon">${Icon.plus}</span><span class="n-title">New Tab</span></div>
     ${groups(keys).map((g, i) => g.length > 1 ? html`<${SplitRow} key=${g[0]} ids=${g}/>` : html`<${TabRow} key=${g[0]} id=${g[0]} index=${i}/>`)}

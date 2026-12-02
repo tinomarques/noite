@@ -29,7 +29,7 @@ function ArchiveView() {
     </div>
     <div class="n-arch-body">
       ${list.map((a, i) => html`
-        ${days[i] !== days[i - 1] && html`<div class="n-arch-day">${days[i]}</div>`}
+        ${days[i] !== days[i - 1] && html`<div class="n-arch-day">${days[i]}<button class="n-arch-restore" onClick=${() => list.filter((_, j) => days[j] === days[i]).forEach(restore)}>${Icon.restore}</button></div>`}
         <div class="n-card" title=${a.url} onClick=${() => restore(a)}>
           <div class="n-thumb">${thumbs[`thumb.${a.id}`] ? html`<img src=${thumbs[`thumb.${a.id}`]}/>` : html`<${Favicon} src=${favicon(a.url)}/>`}</div>
           <div class="n-cap"><${Favicon} src=${favicon(a.url)}/><span>${a.title}</span></div>
