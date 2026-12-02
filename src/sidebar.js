@@ -238,8 +238,8 @@ function Sidebar() {
     </div>
     <div class=${cls('n-url', !web && 'empty')} onClick=${() => openPalette(web ? 'url' : 'new')}>
       ${web ? html`<span class="n-url-text">${host(t.url)}</span>
-        ${S.extPins.map(actOf).filter(a => a?.enabled).map(a => html`<button key=${a.id} class="n-url-btn" data-tip=${a.name} onClick=${e => { e.stopPropagation(); runExt(a.id, e.currentTarget.getBoundingClientRect()) }} onContextMenu=${e => menu(e, extMenu(a))}><img src=${a.badgeIcon}/></button>`)}
         <button class="n-url-btn" data-tip="Copy URL" data-keys="⇧ ⌘ C" onClick=${e => { e.stopPropagation(); copy(t.url) }}>${Icon.link}</button>
+        ${S.extPins.map(actOf).filter(a => a?.enabled).map(a => html`<button key=${a.id} class="n-url-btn" data-tip=${a.name} onClick=${e => { e.stopPropagation(); runExt(a.id, e.currentTarget.getBoundingClientRect()) }} onContextMenu=${e => menu(e, extMenu(a))}><img src=${a.badgeIcon}/></button>`)}
         <button class=${cls('n-url-btn', ui.exts && 'on')} data-tip="Extensions" onClick=${e => { e.stopPropagation(); setUi({ exts: e.currentTarget.getBoundingClientRect() }) }}>${Icon.puzzle}</button>`
       : html`<span class="n-icon">${Icon.search}</span><span class="n-url-text">Search or Enter URL...</span>`}
     </div>
