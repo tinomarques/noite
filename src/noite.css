@@ -36,7 +36,7 @@
   --sp-float: 6px; --sp-inset: 8px; --sp-card: 10px; --icon: 16px; --btn: 30px; --btn-sm: 24px;
   --r1: 5px; --r2: 6px; --r3: 8px; --r4: 10px; --pill: 999px; --sq: superellipse(1.4);
   --fs1: 11.5px; --fs2: 13px; --fs3: 14px; --fs4: 15px; --fs5: 19px;
-  --sh-hair: 0 0 0 .5px rgba(var(--ink), var(--a3)); --sh-card: 0 1px 3px rgba(0, 0, 0, .1); --sh-tile: var(--sh-hair), var(--sh-card);
+  --sh-hair: 0 0 0 .5px rgba(var(--ink), var(--a3)); --sh-card: 0 1px 4px rgba(0, 0, 0, .1); --sh-tile: var(--sh-hair), var(--sh-card);
   --sh-float: var(--sh-hair), 0 10px 40px rgba(0, 0, 0, .25); --sh-panel: var(--sh-hair), 0 24px 70px rgba(0, 0, 0, .22), 0 6px 20px rgba(0, 0, 0, .08);
   --sys-accent: #2c62f6;
   --dur-in: 100ms; --dur-out: 75ms; --dur-snap: 110ms; --dur-flow: 230ms;
@@ -109,7 +109,7 @@
   .n-url.empty { gap: var(--sp-inset); color: rgba(var(--ink), var(--a7)); }
 
   .n-favs { flex: none; display: grid; gap: var(--sp-inset); margin: var(--sp-inset) var(--sp-inset) 0; }
-  .n-fav { height: 46px; display: flex; align-items: center; justify-content: center; position: relative; }
+  .n-fav { height: 47px; display: flex; align-items: center; justify-content: center; position: relative; }
   .n-fav-audio { position: absolute; right: 6px; top: 5px; color: rgba(var(--ink), var(--a7)); scale: .75; }
   .n-favicon { width: var(--icon); height: var(--icon); display: block; flex: none; color: rgba(var(--ink), var(--a7)); }
   .dragging { opacity: .35; }
@@ -117,7 +117,7 @@
   .n-pages { flex: 1; overflow: hidden; position: relative; }
   .n-strip { display: flex; height: 100%; will-change: transform; }
   .n-strip.settle { transition: transform var(--dur-snap) var(--ease-out); }
-  .n-page { flex: 0 0 100%; content-visibility: auto; overflow-y: auto; padding: 7px var(--sp-inset) 0; display: flex; flex-direction: column; }
+  .n-page { flex: 0 0 100%; content-visibility: auto; overflow-y: auto; padding: 6px var(--sp-inset) 0; display: flex; flex-direction: column; }
   .n-page::-webkit-scrollbar { display: none; }
   .n-fill { flex: 1; min-height: 20px; }
 
