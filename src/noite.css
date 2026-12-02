@@ -64,7 +64,7 @@
   .n-pad { --ink: 0, 0, 0; }
 
   kbd { font: 600 var(--fs1)/1 -apple-system, sans-serif; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--r1); display: inline-flex; align-items: center; justify-content: center; background: rgba(var(--ink), var(--a2)); color: rgba(var(--ink), var(--a8)); }
-  :is(.n-pal-row.sel, .n-pbtn.primary) kbd { background: rgba(var(--ink), var(--a10)); color: var(--paper); }
+  :is(.n-pal-row.sel, .n-pbtn.primary) kbd { background: rgba(var(--ink), var(--a10)); color: color-mix(in oklab, var(--paper) 60%, #000); }
   .n-keys { display: flex; gap: 3px; }
 
   /*
@@ -203,7 +203,8 @@
   .n-pal-icon.tile { width: 26px; height: 26px; margin: 0 -5px; align-items: center; border-radius: var(--r2); font-size: var(--fs3); }
   :is(.n-pal-icon.tile, .n-pal-row > .n-keys kbd) { background: color-mix(in srgb, var(--n-accent) 14%, transparent); color: var(--n-accent); }
   .n-pal-row > .n-keys kbd { height: var(--btn-sm); padding: 0 7px; font-size: var(--fs1); }
-  .n-pal-row.sel .n-pal-icon.tile { background: rgba(var(--ink), var(--a10)); color: var(--paper); }
+  .n-pal-row.sel .n-pal-icon.tile { background: rgba(var(--ink), var(--a10)); color: color-mix(in oklab, var(--paper) 60%, #000); }
+  .n-pal-row.sel > .n-keys kbd { background: rgba(var(--ink), var(--a5)); color: var(--text); }
   .n-pal-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
   :is(.n-pal-sub, .n-pal-switch) { color: rgba(var(--ink), var(--a7)); }
   .n-pal-row.sel :is(.n-pal-sub, .n-pal-switch, .n-pal-icon) { color: rgba(var(--ink), var(--a10)); }
@@ -225,7 +226,7 @@
   .n-tip { z-index: 200; display: flex; align-items: center; gap: 7.5px; min-height: 28px; padding: 0 10px; translate: 0 -50%; font-size: 12px; color: color-mix(in oklab, var(--n-accent) 8%, #fff);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), var(--sh-float); pointer-events: none; animation: n-fade var(--dur-in);
     .n-keys { gap: 3.5px; }
-    kbd { min-width: 18.5px; height: 18.5px; padding: 0 4px; background: color-mix(in oklab, var(--n-accent) 20%, #fff); color: color-mix(in oklab, var(--n-accent) 55%, #000); box-shadow: inset 0 -1.5px 0 color-mix(in oklab, var(--n-accent) 40%, transparent); } }
+    kbd { min-width: 18.5px; height: 18.5px; padding: 0 4px; background: color-mix(in oklab, var(--n-accent) 20%, #fff); color: color-mix(in oklab, var(--n-accent) 60%, #000); box-shadow: inset 0 -1.5px 0 color-mix(in oklab, var(--n-accent) 40%, transparent); } }
   .n-toast { z-index: 150; top: 22px; left: calc((100vw + var(--n-w) - var(--sp-card)) / 2); translate: -50% 0; padding: var(--sp-inset) 14px; animation: n-fade var(--dur-in); }
 
   /* Theme editor */
