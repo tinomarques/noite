@@ -46,3 +46,12 @@ Arc stores per-space palettes in `~/Library/Application Support/Arc/StorableSide
   `executeExtensionAction(id, windowId, cb)` runs it on the active tab and returns `{popupUrl}`; the caller hosts the
   popup in a `<webview>` with `windowId`, `autosize=on`, min/max sizes, `partition=persist:<id>` and
   `vivaldi_view_type=extension_popup`. Pages that fill any size never fire `sizechanged` (Vivaldi falls back to 400×400 on `loadstop`).
+
+## Backlog
+
+- Tab drag and drop: rework the heuristics and feel from scratch. It currently reads as buggy, unpredictable and jumpy:
+  study Arc's footage frame by frame (drop slot choice, folder hover-to-enter, the gap animation, the dragged ghost)
+  and rebuild the drop-target logic and motion to match.
+- Native window buttons: Vivaldi's presets put the first button on the diagonal only — light (17, 17), medium (21, 21),
+  heavy (26, 26), 23pt pitch, Arc's 12pt size — while Arc's sits at (19.75, 23.25). Accessibility reports the button
+  position as not settable, so presets are the only control.
