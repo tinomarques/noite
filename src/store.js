@@ -6,14 +6,16 @@ const SPACE_COLORS = ['#fc832f', '#7b8cde', '#3fb27f', '#e45f86', '#b48ae0', '#e
 let S
 /** Archived tabs, newest first (persisted separately so ordinary saves stay small; thumbnails live under `thumb.<id>`). */
 let archived = []
-/** This window's live tabs, each annotated with its parsed vivExtData (`ext`) and our slice of it (`meta`). */
+/** This window's live tabs, each annotated with its parsed vivExtData (`ext`), our slice of it (`meta`) and its display title. */
 let tabs = []
-/** Transient UI state: open palette/dialog, archive view, tooltip, toast, hover peek. */
-const ui = { palette: null, dialog: null, archive: false, tip: null, toast: null, peek: false, sysDark: matchMedia('(prefers-color-scheme: dark)').matches }
-const subs = new Set(), cleanups = []
+/** Live tabs keyed by tab id and by the saved item they show (item ids are strings, tab ids numbers). */
+let byKey = new Map()
+/** Transient UI state: open palette/dialog (spaces by id), archive view, toast, hover peek, inline rename target. */
+const ui = { palette: null, dialog: null, archive: false, toast: null, peek: false, renaming: null }
+const subs = new Set(), cleanups = [], darkQuery = matchMedia('(prefers-color-scheme: dark)')
 /** Tabs being closed by us: id → { t, auto, thumb }, so rows vanish at once and the archive entry keeps its details. */
 const closing = new Map()
-let WID, ownCreates = 0, ready = false, refreshTimer
+let WID, refreshTimer, saveTimer, archiveTimer
 
 /** Subscribes to a chrome/vivaldi event, remembering how to unsubscribe on teardown. */
 const on = (event, fn) => { event.addListener(fn); cleanups.push(() => event.removeListener(fn)) }
@@ -21,18 +23,41 @@ const on = (event, fn) => { event.addListener(fn); cleanups.push(() => event.rem
 /** Re-renders subscribed views. */
 const emit = () => subs.forEach(f => f())
 
-/** Persists the state and re-renders. */
-const save = () => { chrome.storage.local.set({ noite: S }); emit() }
+/** Patches the transient UI state and re-renders. */
+const setUi = patch => { Object.assign(ui, patch); emit() }
 
-/** Re-reads this window's tabs, coalescing bursts of tab events, then re-renders. */
+/** Re-renders now and persists the state once per burst of changes. */
+const save = () => { emit(); saveTimer ??= setTimeout(() => { saveTimer = null; chrome.storage.local.set({ noite: S }) }) }
+
+/** Persists the archive once per burst of closes (e.g. "Clear"). */
+const saveArchive = () => archiveTimer ??= setTimeout(() => { archiveTimer = null; chrome.storage.local.set({ 'noite-archive': archived }) })
+
+/** Parses a tab's vivExtData (Vivaldi's per-tab JSON, persisted with the session). */
+const extOf = t => JSON.parse(t.vivExtData || '{}')
+
+/** A page's favicon from the browser's favicon cache (works for unloaded and archived pages too). */
+const favicon = url => `chrome://favicon/size/16@2x/${url}`
+
+/** Replaces the tab list and its lookup index. */
+function setTabs(list) {
+  tabs = list
+  byKey = new Map(list.flatMap(t => t.meta.item ? [[t.id, t], [t.meta.item, t]] : [[t.id, t]]))
+}
+
+/**
+ * Re-reads this window's tabs once per frame-sized burst of tab events (reusing unchanged vivExtData parses), then
+ * re-renders. Orphans (tabs from before the mod, new tabs Vivaldi opened, or tabs bound to a deleted space or item)
+ * join the active space here, in one place.
+ */
 const refresh = () => refreshTimer ??= setTimeout(async () => {
   refreshTimer = null
-  tabs = (await chrome.tabs.query({ windowId: WID })).filter(t => !closing.has(t.id)).map(t => {
-    const ext = JSON.parse(t.vivExtData || '{}')
-    return { ...t, ext, meta: ext.noite ?? {} }
-  })
+  setTabs((await chrome.tabs.query({ windowId: WID })).filter(t => !closing.has(t.id)).map(t => {
+    const old = byKey.get(t.id), ext = old?.vivExtData === t.vivExtData ? old.ext : extOf(t), meta = ext.noite ?? {}
+    if (!S.items[meta.item] && !S.spaces.some(s => s.id === meta.space)) setMeta(t.id, { space: S.space, item: null })
+    return { ...t, title: meta.title ?? t.title, ext, meta }
+  }))
   emit()
-}, 10)
+}, 16)
 
 /** Loads the persisted state, creating a first space on first run. */
 async function load() {
@@ -48,16 +73,17 @@ async function load() {
 /** A space record: name, emoji icon, 1–3 theme colours, intensity, grain and appearance mode. */
 const newSpace = (id, name, n) => ({ id, name, icon: '', colors: [SPACE_COLORS[n % SPACE_COLORS.length]], intensity: .33, grain: 0, mode: 'auto' })
 
-/** Edits a tab's vivExtData (persisted with Vivaldi's session) through a mutating callback. */
+/** Edits a tab's vivExtData through a mutating callback. */
 async function setExt(id, edit) {
-  const ext = JSON.parse((await chrome.tabs.get(id)).vivExtData || '{}')
+  const ext = extOf(await chrome.tabs.get(id))
   edit(ext)
   await chrome.tabs.update(id, { vivExtData: JSON.stringify(ext) })
 }
 const setMeta = (id, patch) => setExt(id, e => e.noite = { ...e.noite, ...patch })
 
 const space = () => S.spaces.find(s => s.id === S.space)
-const liveTab = id => tabs.find(t => t.meta.item === id)
+/** Finds a live tab by tab id, or the tab showing a saved item. */
+const liveTab = id => byKey.get(id)
 const activeTab = () => tabs.find(t => t.active)
 const folders = () => Object.values(S.items).filter(i => i.children)
 
@@ -77,18 +103,13 @@ function itemSpace(id) {
 /** Returns the space a tab belongs to (null for favourites). */
 const tabSpace = t => t.meta.item ? itemSpace(t.meta.item) : t.meta.space
 
-/** Lists a space's unpinned tabs, newest first (new tabs are moved to the front of the strip). */
-const today = id => tabs.filter(t => !t.meta.item && t.meta.space === id).sort((a, b) => a.index - b.index)
+/** Lists a space's unpinned tabs, newest first (Vivaldi appends new tabs, so the highest index is the newest). */
+const today = id => tabs.filter(t => !t.meta.item && t.meta.space === id).sort((a, b) => b.index - a.index)
 
-/** Opens a URL in a new tab; `meta` is written before our onCreated handling would claim it. */
-async function create(url, meta, index) {
-  ownCreates++
-  const t = await chrome.tabs.create({ url, active: true, index })
-  await setMeta(t.id, meta)
-  return t
-}
+/** Opens a URL in a new, focused tab carrying our metadata from the start. */
+const create = (url, meta) => chrome.tabs.create({ url, active: true, vivExtData: JSON.stringify({ noite: meta }) })
 
-const newTab = url => create(url, { space: S.space }, 0)
+const newTab = url => create(url, { space: S.space })
 const activate = t => chrome.tabs.update(t.id, { active: true })
 
 /** Focuses an item's tab, loading its saved URL when it has none. */
@@ -100,12 +121,12 @@ const openItem = item => liveTab(item.id) ? activate(liveTab(item.id)) : create(
  */
 async function close(t, auto = false) {
   if (!t.meta.item) {
-    const list = today(t.meta.space), i = list.findIndex(x => x.id === t.id), next = list[i + 1] ?? list[i - 1]
+    const list = today(t.meta.space), i = list.indexOf(t), next = list[i + 1] ?? list[i - 1]
     if (t.active && next) activate(next)
     // The row disappears at once; the archive thumbnail is captured before the tab really goes.
     const c = { t, auto }
     closing.set(t.id, c)
-    tabs = tabs.filter(x => x.id !== t.id)
+    setTabs(tabs.filter(x => x !== t))
     emit()
     c.thumb = await vivaldi.thumbnails.captureTab(t.id, { width: 480, height: 300, encodeFormat: 'jpg', encodeQuality: 60, saveToDisk: false })
   }
@@ -115,30 +136,30 @@ async function close(t, auto = false) {
 /** Turns a tab into a saved item inside `list` (pinned list, folder or favourites) at `index`. */
 function pin(t, list = S.pinned[S.space], index = list.length) {
   const id = uid()
-  S.items[id] = { id, url: t.url, title: t.title, favicon: t.favIconUrl }
+  S.items[id] = { id, url: t.url, title: t.title }
   list.splice(index, 0, id)
   setMeta(t.id, { item: id })
   save()
 }
 
-/** Deletes an item (and a folder's descendants); their live tabs become unpinned tabs at the top of today. */
+/** Deletes an item (and a folder's descendants); their live tabs become the newest unpinned tabs. */
 function unpin(id) {
   const item = S.items[id], p = parentOf(id)
   item.children?.slice().forEach(unpin)
   p.splice(p.indexOf(id), 1)
   delete S.items[id]
   const t = liveTab(id)
-  if (t) setMeta(t.id, { item: null, space: S.space }).then(() => chrome.tabs.move(t.id, { index: 0 }))
+  if (t) setMeta(t.id, { item: null, space: S.space }).then(() => chrome.tabs.move(t.id, { index: -1 }))
   save()
 }
 
-/** Creates a folder inside `list`, starting in rename mode, and returns its id. */
-function addFolder(list = S.pinned[S.space], index = 0) {
+/** Creates a folder at the top of `list`, starting in rename mode. */
+function addFolder(list = S.pinned[S.space]) {
   const id = uid()
-  S.items[id] = { id, title: 'Untitled', children: [], open: true, editing: true }
-  list.splice(index, 0, id)
+  S.items[id] = { id, title: 'Untitled', children: [], open: true }
+  list.unshift(id)
+  ui.renaming = id
   save()
-  return id
 }
 
 /**
@@ -146,14 +167,14 @@ function addFolder(list = S.pinned[S.space], index = 0) {
  * where `list` is a saved list (favourites, pinned or folder) or the string 'today'.
  */
 async function move(key, list, index) {
-  const tab = typeof key === 'number' ? tabs.find(t => t.id === key) : null
+  const t = liveTab(key)
   if (list === 'today') {
-    const id = tab?.id ?? liveTab(key)?.id
-    if (!tab) unpin(key)
-    const rows = today(S.space).filter(t => t.id !== id)
-    return id && chrome.tabs.move(id, { index: rows[index]?.index ?? (rows.at(-1)?.index ?? -1) + 1 })
+    if (typeof key === 'string') unpin(key)
+    const rows = today(S.space).filter(x => x !== t)
+    // Today is shown newest (highest index) first, so the row above the drop slot gives the target index.
+    return t && chrome.tabs.move(t.id, { index: rows[index - 1]?.index ?? -1 })
   }
-  if (tab) return pin(tab, list, index)
+  if (typeof key === 'number') return pin(t, list, index)
   const from = parentOf(key), i = from.indexOf(key)
   from.splice(i, 1)
   list.splice(from === list && i < index ? index - 1 : index, 0, key)
@@ -192,58 +213,43 @@ const autoArchive = () => tabs.filter(t => !t.meta.item && !t.active && !t.audib
 /** Re-opens an archived tab in the current space and drops it from the archive. */
 function restore(a) {
   archived = archived.filter(x => x !== a)
-  chrome.storage.local.set({ 'noite-archive': archived })
+  saveArchive()
   chrome.storage.local.remove(`thumb.${a.id}`)
-  ui.archive = false
+  setUi({ archive: false })
   newTab(a.url)
 }
 
-/** Tiles tabs side by side with Vivaldi's tiling (`layout` row = panes side by side). */
-async function split(list, layout = 'row') {
+/** Tiles tabs side by side with Vivaldi's tiling. */
+async function split(list) {
   const id = uid()
-  await Promise.all(list.map((t, index) => setExt(t.id, e => e.tiling = { id, layout, type: 'selection', index })))
+  await Promise.all(list.map((t, index) => setExt(t.id, e => e.tiling = { id, layout: 'row', type: 'selection', index })))
 }
 
 /** Removes a tab from its split; a split left with one tab is dissolved. */
 async function unsplit(t) {
-  const rest = tabs.filter(x => x.ext.tiling?.id === t.ext.tiling.id && x.id !== t.id)
+  const rest = tabs.filter(x => x.ext.tiling?.id === t.ext.tiling.id && x !== t)
   await Promise.all([t, ...(rest.length === 1 ? rest : [])].map(x => setExt(x.id, e => delete e.tiling)))
 }
 
-/** Wires Vivaldi's tab events: new tabs join the active space at the top of today; activating a tab follows its space; closed unpinned tabs are archived. */
+/** Wires Vivaldi's tab events: activating a tab follows its space; closed unpinned tabs are archived; other windows' writes are adopted. */
 function watchTabs() {
-  on(chrome.tabs.onCreated, t => {
-    if (ownCreates) return ownCreates--, refresh()
-    if (!JSON.parse(t.vivExtData || '{}').noite) setMeta(t.id, { space: S.space }).then(() => ready && chrome.tabs.move(t.id, { index: 0 }))
-    refresh()
-  })
-  on(chrome.tabs.onActivated, async ({ tabId }) => {
-    refresh()
-    const t = await chrome.tabs.get(tabId), s = tabSpace({ meta: JSON.parse(t.vivExtData || '{}').noite ?? {} })
+  for (const e of ['onCreated', 'onUpdated', 'onRemoved', 'onMoved', 'onAttached', 'onDetached', 'onActivated']) on(chrome.tabs[e], refresh)
+  on(chrome.tabs.onActivated, async ({ tabId, windowId }) => {
+    const s = windowId === WID && tabSpace({ meta: extOf(await chrome.tabs.get(tabId)).noite ?? {} })
     if (s && s !== S.space) S.space = s, save()
   })
   on(chrome.tabs.onRemoved, (id, { isWindowClosing }) => {
-    const c = closing.get(id), t = c?.t ?? tabs.find(x => x.id === id), thumb = c?.thumb ?? t?.ext.thumbnail
+    const c = closing.get(id), t = c?.t ?? liveTab(id), thumb = c?.thumb ?? t?.ext.thumbnail
     closing.delete(id)
     if (isWindowClosing || !t || t.meta.item || /^(chrome|vivaldi|about):/.test(t.url)) return
-    const a = { id: uid(), url: t.url, title: t.title, favicon: t.favIconUrl, space: t.meta.space, at: Date.now(), auto: !!c?.auto }
+    const a = { id: uid(), url: t.url, title: t.title, space: t.meta.space, at: Date.now(), auto: !!c?.auto }
     archived = [a, ...archived].slice(0, 1000)
-    chrome.storage.local.set({ 'noite-archive': archived, ...thumb && { [`thumb.${a.id}`]: thumb } })
+    saveArchive()
+    if (thumb) chrome.storage.local.set({ [`thumb.${a.id}`]: thumb })
   })
-  for (const e of ['onUpdated', 'onRemoved', 'onMoved', 'onAttached', 'onDetached']) on(chrome.tabs[e], refresh)
-  on(chrome.tabs.onUpdated, (id, info, t) => {
-    const item = S.items[JSON.parse(t.vivExtData || '{}').noite?.item]
-    if (item && info.favIconUrl) item.favicon = info.favIconUrl, save()
+  on(chrome.storage.onChanged, ({ noite, 'noite-archive': arch }) => {
+    if (arch && JSON.stringify(arch.newValue) !== JSON.stringify(archived)) archived = arch.newValue ?? [], emit()
+    if (noite && JSON.stringify(noite.newValue) !== JSON.stringify(S)) S = noite.newValue, emit()
   })
-  // Other windows run their own copy; adopt their writes.
-  on(chrome.storage.onChanged, (c, area) => {
-    if (area !== 'local') return
-    if (c['noite-archive']) archived = c['noite-archive'].newValue ?? []
-    if (c.noite && JSON.stringify(c.noite.newValue) !== JSON.stringify(S)) S = c.noite.newValue
-    emit()
-  })
-  // Orphans (tabs from before the mod, or bound to a deleted space or item) join the active space.
-  const orphan = ({ space, item } = {}) => !S.items[item] && !S.spaces.some(s => s.id === space)
-  chrome.tabs.query({ windowId: WID }).then(list => list.filter(t => orphan(JSON.parse(t.vivExtData || '{}').noite)).forEach(t => setMeta(t.id, { space: S.space, item: null })))
-  setTimeout(() => ready = true, 3000)
+  on(darkQuery, emit)
 }

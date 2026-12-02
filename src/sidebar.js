@@ -6,34 +6,46 @@ function useStore() {
   useLayoutEffect(() => (subs.add(force), () => subs.delete(force)), [])
 }
 
+/** Returns a ref whose input is focused with its text selected on mount. */
+function useSelect() {
+  const ref = useRef()
+  useEffect(() => { ref.current.focus(); ref.current.select() }, [])
+  return ref
+}
+
+/** Routes a pointer drag starting at `e` to `f` (also called for the initial point), then `up` on release. */
+function track(e, f, up) {
+  const el = e.currentTarget
+  el.setPointerCapture(e.pointerId)
+  f(e)
+  el.onpointermove = f
+  el.onpointerup = () => { el.onpointermove = null; up?.() }
+}
+
 /** Returns Arc's short URL label: the host without "www.", or the full URL for non-web pages. */
 const host = url => {
-  if (!url) return ''
   const u = new URL(url)
   return /^https?:$/.test(u.protocol) ? u.hostname.replace(/^www\./, '') : url
 }
 
-/** Returns the <webview> rendering a tab (for history state). */
-const webview = t => t && document.querySelector(`webview[tab_id="${t.id}"]`)
-
-/** Copies text and confirms with a toast. */
-const copy = (text, label = 'Copied URL to clipboard') => { navigator.clipboard.writeText(text); toast(label) }
-
 let toastTimer
-/** Shows a short-lived confirmation pill. */
-const toast = text => { ui.toast = text; emit(); clearTimeout(toastTimer); toastTimer = setTimeout(() => { ui.toast = null; emit() }, 1800) }
+/** Copies a URL and confirms with a short-lived toast. */
+const copy = url => {
+  navigator.clipboard.writeText(url)
+  setUi({ toast: 'Copied URL to clipboard' })
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => setUi({ toast: null }), 1800)
+}
 
-let menuActions = []
 /** Shows a native context menu at the pointer (or under `anchor`); entries are [label, handler, checked?] or '-' separators. */
 function menu(e, entries, anchor) {
   e.preventDefault()
   e.stopPropagation()
-  menuActions = entries.map(x => x[1])
-  const onAction = a => menuActions[a.id]?.()
+  const onAction = a => entries[a.id][1]()
   const onClose = () => { vivaldi.menubarMenu.onAction.removeListener(onAction); vivaldi.menubarMenu.onClose.removeListener(onClose) }
   vivaldi.menubarMenu.onAction.addListener(onAction)
   vivaldi.menubarMenu.onClose.addListener(onClose)
-  const r = anchor?.getBoundingClientRect() ?? { x: e.clientX, y: e.clientY, width: 0, height: 0 }
+  const r = anchor?.getBoundingClientRect() ?? { x: e.clientX, y: e.clientY, height: 0 }
   vivaldi.contextMenu.show({
     windowId: WID, documentId: -1, forceViews: false, origin: anchor ? 'topLeft' : 'pointer', icons: [],
     rect: { x: Math.round(r.x), y: Math.round(r.y + r.height), width: 0, height: 0 },
@@ -54,41 +66,37 @@ const drag = { key: null, list: null, index: 0 }
 /** Commits the previewed drop. */
 const drop = e => { e.preventDefault(); e.stopPropagation(); const { key, list, index } = drag; drag.key = drag.list = null; move(key, list, index) }
 
+/** Previews dropping at `list`/`index` (re-rendering only when the slot changes). */
+const hover = (list, index) => (drag.list !== list || drag.index !== index) && (Object.assign(drag, { list, index }), emit())
+
 /** Drag handlers for a sidebar entry: hovering a slot previews the drop live (rows slide apart), Arc-style. */
 const draggable = (key, list, index, intoFolder) => ({
   draggable: true,
-  onDragStart: e => { drag.key = key; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', '') },
+  onDragStart: e => { drag.key = key; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); emit() },
   onDragEnd: () => { drag.key = drag.list = null; emit() },
   onDragOver: e => {
     if (drag.key == null) return
     e.preventDefault()
     e.stopPropagation()
     const r = e.currentTarget.getBoundingClientRect(), y = (e.clientY - r.top) / r.height, x = (e.clientX - r.left) / r.width
-    const [l, i] = intoFolder && y > .25 && y < .75 ? [intoFolder, intoFolder.length] : [list, index + ((list === S.favorites ? x : y) > .5)]
-    if (l !== drag.list || i !== drag.index) Object.assign(drag, { list: l, index: i }), emit()
+    intoFolder && y > .25 && y < .75 ? hover(intoFolder, intoFolder.length) : hover(list, index + ((list === S.favorites ? x : y) > .5))
   },
   onDrop: drop,
 })
 
 /** Drop target for an empty list (or the space below a list's rows). */
-const dropZone = (list, index) => ({
-  onDragOver: e => {
-    if (drag.key == null) return
-    e.preventDefault()
-    if (drag.list !== list || drag.index !== index) Object.assign(drag, { list, index }), emit()
-  },
-  onDrop: drop,
-})
+const dropZone = (list, index) => ({ onDragOver: e => drag.key != null && (e.preventDefault(), hover(list, index)), onDrop: drop })
 
-/** Animates children of `ref` from their previous positions to their new ones (FLIP, compositor-only), keyed by data-key. */
+/** Animates children of `ref` from their previous positions to their new ones while dragging (FLIP, compositor-only). */
 function useFlip(ref) {
   const rects = useRef(new Map())
   useLayoutEffect(() => {
+    if (drag.key == null) return rects.current.clear()
     const next = new Map()
     for (const el of ref.current?.querySelectorAll('[data-key]') ?? []) {
       const r = el.getBoundingClientRect(), old = rects.current.get(el.dataset.key)
       next.set(el.dataset.key, r)
-      if (old && drag.key != null && (old.top !== r.top || old.left !== r.left))
+      if (old && (old.top !== r.top || old.left !== r.left))
         el.animate([{ transform: `translate(${old.left - r.left}px, ${old.top - r.top}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.25,1.25,.4,1)' })
     }
     rects.current = next
@@ -102,32 +110,29 @@ function preview(list, keys) {
   return out
 }
 
+/** Wraps a dragged unpinned tab as an item so it can preview inside saved lists. */
+const tabItem = id => { const t = liveTab(id); return { id, url: t.url, title: t.title } }
+
 function Sidebar({ floating }) {
-  const t = activeTab(), wv = webview(t)
-  return html`<aside class=${cls('n-sidebar', floating && 'floating')} style=${{ width: S.width }}>
+  const t = activeTab(), wv = t && document.getElementById('webview-container').querySelector(`webview[tab_id="${t.id}"]`), web = /^https?:/.test(t?.url)
+  return html`<aside class="n-sidebar">
     <div class="n-head">
       <button class="n-btn n-toggle" data-tip="Toggle Sidebar" data-keys="⌘ S" onClick=${toggleSidebar}>${Icon.toggle}</button>
       <button class="n-btn" data-tip="Go Back" data-keys="⌘ [" disabled=${!wv?.canGoBack()} onClick=${() => chrome.tabs.goBack(t.id)}>${Icon.back}</button>
       <button class="n-btn" data-tip="Go Forward" data-keys="⌘ ]" disabled=${!wv?.canGoForward()} onClick=${() => chrome.tabs.goForward(t.id)}>${Icon.forward}</button>
       <button class="n-btn" data-tip="Reload Page" data-keys="⌘ R" disabled=${!t} onClick=${() => chrome.tabs.reload(t.id)}>${Icon.reload}</button>
     </div>
-    <div class="n-url" onClick=${() => openPalette('url')}>
-      <span class="n-url-text">${host(t?.url)}</span>
-      ${t && html`<button class="n-url-btn" data-tip="Copy URL" data-keys="⇧ ⌘ C" onClick=${e => { e.stopPropagation(); copy(t.url) }}>${Icon.link}</button>
-        <button class="n-url-btn" data-tip="Site Settings" onClick=${e => { e.stopPropagation(); newTab(`chrome://settings/content/siteDetails?site=${encodeURIComponent(new URL(t.url).origin)}`) }}>${Icon.sliders}</button>`}
+    <div class=${cls('n-url', !web && 'empty')} onClick=${() => openPalette(web ? 'url' : 'new')}>
+      ${web ? html`<span class="n-url-text">${host(t.url)}</span>
+        <button class="n-url-btn" data-tip="Copy URL" data-keys="⇧ ⌘ C" onClick=${e => { e.stopPropagation(); copy(t.url) }}>${Icon.link}</button>
+        <button class="n-url-btn" data-tip="Site Settings" onClick=${e => { e.stopPropagation(); newTab(`chrome://settings/content/siteDetails?site=${encodeURIComponent(new URL(t.url).origin)}`) }}>${Icon.sliders}</button>`
+      : html`<span class="n-icon">${Icon.search}</span><span class="n-url-text">Search or Enter URL...</span>`}
     </div>
     <${Favorites}/>
     <${Pages}/>
     <${Footer}/>
-    ${!floating && html`<div class="n-resize" onPointerDown=${resize}/>`}
+    ${!floating && html`<div class="n-resize" onPointerDown=${e => track(e, m => { S.width = clamp(m.clientX, 200, 480); document.documentElement.style.setProperty('--n-sw', `${S.width}px`) }, save)}/>`}
   </aside>`
-}
-
-/** Drags the sidebar's right edge to resize it. */
-function resize(e) {
-  e.target.setPointerCapture(e.pointerId)
-  e.target.onpointermove = m => { S.width = Math.max(200, Math.min(480, m.clientX)); emit() }
-  e.target.onpointerup = () => { e.target.onpointermove = null; save() }
 }
 
 function Favorites() {
@@ -135,39 +140,42 @@ function Favorites() {
   useFlip(ref)
   const keys = preview(S.favorites, S.favorites)
   if (!keys.length && drag.key == null) return null
-  return html`<div class="n-favs" ref=${ref} style=${{ gridTemplateColumns: `repeat(${Math.min(Math.max(keys.length, 1), 4)}, 1fr)` }} ...${dropZone(S.favorites, keys.length)}>
+  return html`<div class="n-favs" ref=${ref} style=${{ gridTemplateColumns: `repeat(${clamp(keys.length, 1, 4)}, 1fr)` }} ...${dropZone(S.favorites, keys.length)}>
     ${keys.map((id, i) => html`<${Fav} key=${id} item=${S.items[id] ?? tabItem(id)} index=${i}/>`)}
   </div>`
 }
 
-/** Wraps a dragged unpinned tab as a transient item so it can preview inside saved lists. */
-const tabItem = id => { const t = tabs.find(t => t.id === id); return { id, url: t?.url, title: t?.title, favicon: t?.favIconUrl, preview: true } }
-
 function Fav({ item, index }) {
-  const t = item.preview ? tabs.find(x => x.id === item.id) : liveTab(item.id)
+  const t = liveTab(item.id)
   return html`<div data-key=${item.id} class=${cls('n-fav', t?.active && 'active', drag.key === item.id && 'dragging')} data-tip=${t?.title ?? item.title}
       onClick=${() => openItem(item)} onAuxClick=${e => e.button === 1 && t && close(t)} onContextMenu=${e => menu(e, itemMenu(item))} ...${draggable(item.id, S.favorites, index)}>
-    <${Favicon} src=${t?.favIconUrl || item.favicon}/>
+    <${Favicon} src=${t?.favIconUrl || favicon(item.url)}/>
     ${t?.audible && html`<span class="n-fav-audio">${Icon.audio}</span>`}
   </div>`
 }
 
+/** Starts an inline rename of an item, folder or tab. */
+const rename = id => () => setUi({ renaming: id })
+
 /** Context menu entries for a saved item (favourite or pinned). */
-const itemMenu = item => [
-  ...(liveTab(item.id) ? [['Close Tab', () => close(liveTab(item.id))]] : []),
-  ['Copy Link', () => copy(item.url)],
-  ['Rename…', () => { item.editing = true; emit() }],
-  ...(liveTab(item.id) && liveTab(item.id).url !== item.url ? [['Reset to Pinned URL', () => chrome.tabs.update(liveTab(item.id).id, { url: item.url })], ['Update Pinned URL', () => { item.url = liveTab(item.id).url; save() }]] : []),
-  '-',
-  ...(parentOf(item.id) === S.favorites
-    ? [['Remove from Favorites', () => unpin(item.id)]]
-    : [['Add to Favorites', () => move(item.id, S.favorites, S.favorites.length)], ['Unpin', () => unpin(item.id)]]),
-]
+function itemMenu(item) {
+  const t = liveTab(item.id)
+  return [
+    ...(t ? [['Close Tab', () => close(t)]] : []),
+    ['Copy Link', () => copy(item.url)],
+    ['Rename…', rename(item.id)],
+    ...(t && t.url !== item.url ? [['Reset to Pinned URL', () => chrome.tabs.update(t.id, { url: item.url })], ['Update Pinned URL', () => { item.url = t.url; save() }]] : []),
+    '-',
+    ...(parentOf(item.id) === S.favorites
+      ? [['Remove from Favorites', () => unpin(item.id)]]
+      : [['Add to Favorites', () => move(item.id, S.favorites, S.favorites.length)], ['Unpin', () => unpin(item.id)]]),
+  ]
+}
 
 /** Context menu entries for an unpinned tab. */
 const tabMenu = t => [
   ['Copy Link', () => copy(t.url)],
-  ['Rename…', () => { ui.renaming = t.id; emit() }],
+  ['Rename…', rename(t.id)],
   ['Duplicate', () => newTab(t.url)],
   '-',
   ['Pin Tab', () => pin(t)],
@@ -180,7 +188,7 @@ const tabMenu = t => [
 
 /** The space pages strip: every space side by side (only neighbours rendered), translated to the active one. */
 function Pages() {
-  const i = S.spaces.findIndex(s => s.id === S.space)
+  const i = S.spaces.indexOf(space())
   const ref = useRef()
   useEffect(() => {
     const el = ref.current
@@ -194,31 +202,29 @@ function Pages() {
   </div>`
 }
 
-let swipeX = null, swipeTimer
+let swipe0 = null, swipeTimer
 /**
  * Two-finger horizontal swipe over the pages. Tracking writes the strip transform and the frame colour blend
- * straight to the DOM (no re-render per wheel event); release snaps to the nearest space.
+ * straight to the DOM (no re-render per wheel event; geometry and colours cached per gesture); release snaps to the nearest space.
  */
 function swipe(e) {
-  if (swipeX == null && Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return
+  if (!swipe0 && Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return
   e.preventDefault()
-  const strip = e.currentTarget.firstChild, w = e.currentTarget.clientWidth, root = document.documentElement
-  const i = S.spaces.findIndex(s => s.id === S.space), edge = !S.spaces[i + (swipeX > 0 ? -1 : 1)]
-  swipeX = Math.max(-w, Math.min(w, (swipeX ?? 0) - e.deltaX * (edge ? .3 : 1)))
-  const other = S.spaces[i - Math.sign(swipeX)]
-  strip.classList.remove('settle')
-  strip.style.transform = `translateX(calc(${-100 * i}% + ${swipeX}px))`
-  root.classList.add('n-swiping')
-  if (other) root.style.setProperty('--n-bg', `color-mix(in srgb, ${themeVars(other, ui.sysDark)['--n-bg']} ${Math.abs(swipeX) / w * 100}%, ${themeVars(space(), ui.sysDark)['--n-bg']})`)
+  const g = swipe0 ??= { x: 0, strip: e.currentTarget.firstChild, w: e.currentTarget.clientWidth, i: S.spaces.indexOf(space()), bg: themeVars(space())['--n-bg'], app: document.getElementById('app').style }
+  g.x = clamp(g.x - e.deltaX * (S.spaces[g.i + (g.x > 0 ? -1 : 1)] ? 1 : .3), -g.w, g.w)
+  const other = S.spaces[g.i - Math.sign(g.x)]
+  g.strip.classList.remove('settle')
+  g.strip.style.transform = `translateX(calc(${-100 * g.i}% + ${g.x}px))`
+  document.documentElement.classList.add('n-swiping')
+  g.app.setProperty('--n-bg', other ? `color-mix(in srgb, ${(g[other.id] ??= themeVars(other)['--n-bg'])} ${Math.abs(g.x) / g.w * 100}%, ${g.bg})` : g.bg)
   clearTimeout(swipeTimer)
   swipeTimer = setTimeout(() => {
-    const next = Math.abs(swipeX) > w * .25 && other
-    swipeX = null
-    strip.classList.add('settle')
-    root.classList.remove('n-swiping')
-    if (next) return setSpace(next.id)
-    strip.style.transform = `translateX(${-100 * i}%)`
-    root.style.setProperty('--n-bg', themeVars(space(), ui.sysDark)['--n-bg'])
+    swipe0 = null
+    g.strip.classList.add('settle')
+    document.documentElement.classList.remove('n-swiping')
+    g.app.removeProperty('--n-bg')
+    if (Math.abs(g.x) > g.w * .25 && other) return setSpace(other.id)
+    g.strip.style.transform = `translateX(${-100 * g.i}%)`
   }, 90)
 }
 
@@ -228,7 +234,7 @@ function Page({ sp, near }) {
   if (!near) return html`<div class="n-page"/>`
   const rows = today(sp.id), keys = preview('today', rows.map(t => t.id)), pinned = S.pinned[sp.id]
   return html`<div class="n-page" ref=${ref}>
-    <${Tree} list=${pinned} depth=${0}/>
+    <${Tree} list=${pinned}/>
     <div class=${cls('n-divider', rows.length > 0 && 'clearable')} ...${dropZone(pinned, pinned.length)}>
       <hr/>${rows.length > 0 && html`<button class="n-clear" data-tip="Archive all unpinned tabs" onClick=${() => rows.forEach(t => close(t))}>${Icon.clear}<span>Clear</span></button>`}
     </div>
@@ -242,106 +248,94 @@ function Page({ sp, near }) {
 function groups(keys) {
   const out = []
   for (const k of keys) {
-    const tid = tabs.find(t => t.id === k)?.ext.tiling?.id, last = out.at(-1)
-    tid && last && tabs.find(t => t.id === last[0])?.ext.tiling?.id === tid ? last.push(k) : out.push([k])
+    const tid = liveTab(k)?.ext.tiling?.id, last = out.at(-1)
+    tid && last && liveTab(last[0])?.ext.tiling?.id === tid ? last.push(k) : out.push([k])
   }
   return out
 }
 
-function Tree({ list, depth }) {
-  return preview(list, list).map((id, i) => {
-    const item = S.items[id] ?? tabItem(id)
-    return item.children ? html`<${FolderRow} key=${id} item=${item} list=${list} index=${i} depth=${depth}/>` : html`<${ItemRow} key=${id} item=${item} list=${list} index=${i} depth=${depth}/>`
-  })
-}
+/** A saved list (pinned or a folder's children) as rows. */
+const Tree = ({ list }) => preview(list, list).map((id, i) => {
+  const item = S.items[id] ?? tabItem(id)
+  return html`<${item.children ? FolderRow : ItemRow} key=${id} item=${item} list=${list} index=${i}/>`
+})
 
-/** Inline title editor for items, folders and tabs; `onDone` receives the new title (or null when cancelled). */
+/** Inline title editor; `onDone` receives the new title (or null when cancelled). */
 function Rename({ value, onDone }) {
-  const ref = useRef()
-  useEffect(() => { ref.current.focus(); ref.current.select() }, [])
+  const ref = useSelect()
   return html`<input class="n-rename" ref=${ref} value=${value} onBlur=${e => onDone(e.target.value)} onClick=${e => e.stopPropagation()}
     onKeyDown=${e => e.key === 'Enter' ? e.target.blur() : e.key === 'Escape' && onDone(null)}/>`
 }
 
-/** Ends an item's inline rename. */
-const renamed = item => v => { if (v) item.title = v; delete item.editing; save() }
+/** A row's title, or its inline editor while renaming; `commit` stores a non-empty new title. */
+const title = (id, text, commit) => ui.renaming === id
+  ? html`<${Rename} value=${text} onDone=${v => { ui.renaming = null; v ? commit(v) : emit() }}/>`
+  : html`<span class="n-title">${text}</span>`
 
-/** Trailing hover buttons: "…" (the row's menu) and close. */
-const rowButtons = (entries, close, pinned) => html`
-  <button class="n-more" data-tip="More" onClick=${e => menu(e, entries, e.currentTarget)}>${Icon.more}</button>
-  ${close && html`<button class="n-close" data-tip=${pinned ? 'Close and Keep Pinned' : 'Archive this tab'} data-keys="⌘ W" onClick=${e => { e.stopPropagation(); close() }}>${pinned ? Icon.minus : Icon.close}</button>`}`
+/** Trailing buttons shown on hover: audio toggle (when playing), "…" (the row's lazily built menu) and close/unload for live tab `t`. */
+const rowButtons = (entries, t, pinned) => html`
+  ${t?.audible && html`<button class="n-audio" onClick=${e => { e.stopPropagation(); chrome.tabs.update(t.id, { muted: !t.mutedInfo.muted }) }}>${t.mutedInfo.muted ? Icon.muted : Icon.audio}</button>`}
+  <button class="n-more" data-tip="More" onClick=${e => menu(e, entries(), e.currentTarget)}>${Icon.more}</button>
+  ${t && html`<button class="n-close" data-tip=${pinned ? 'Close and Keep Pinned' : 'Archive this tab'} data-keys="⌘ W" onClick=${e => { e.stopPropagation(); close(t) }}>${pinned ? Icon.minus : Icon.close}</button>`}`
 
-function FolderRow({ item, list, index, depth }) {
-  const entries = [['Rename…', () => { item.editing = true; emit() }], ['New Folder Inside', () => addFolder(item.children)], '-', ['Delete Folder', () => unpin(item.id)]]
+function FolderRow({ item, list, index }) {
+  const entries = [['Rename…', rename(item.id)], ['New Folder Inside', () => addFolder(item.children)], '-', ['Delete Folder', () => unpin(item.id)]]
   return html`<div data-key=${item.id} class=${cls('n-folder', item.open && 'open')}>
-    <div class=${cls('n-row', drag.list === item.children && 'drop-into')} style=${{ paddingLeft: 10 + depth * 16 }} onClick=${() => { item.open = !item.open; save() }}
-        onDblClick=${() => { item.editing = true; emit() }} onContextMenu=${e => menu(e, entries)} ...${draggable(item.id, list, index, item.children)}>
+    <div class=${cls('n-row', drag.list === item.children && 'drop-into')} onClick=${() => { item.open = !item.open; save() }}
+        onDblClick=${rename(item.id)} onContextMenu=${e => menu(e, entries)} ...${draggable(item.id, list, index, item.children)}>
       <span class="n-icon n-chevron">${Icon.chevron}</span>
-      ${item.editing ? html`<${Rename} value=${item.title} onDone=${renamed(item)}/>` : html`<span class="n-title">${item.title}</span>`}
-      ${rowButtons(entries)}
+      ${title(item.id, item.title, v => { item.title = v; save() })}
+      ${rowButtons(() => entries)}
     </div>
-    ${item.open && html`<div class="n-children"><${Tree} list=${item.children} depth=${depth + 1}/></div>`}
+    ${item.open && html`<div class="n-children"><${Tree} list=${item.children}/></div>`}
   </div>`
 }
 
-function ItemRow({ item, list, index, depth }) {
-  const t = item.preview ? tabs.find(x => x.id === item.id) : liveTab(item.id)
-  const moved = t && !item.preview && t.url !== item.url
-  return html`<div data-key=${item.id} class=${cls('n-row', 'n-tab', t?.active && 'active', !t && 'unloaded', drag.key === item.id && 'dragging')}
-      style=${{ paddingLeft: 10 + depth * 16 }} data-tip=${item.editing ? null : t?.title ?? item.title} data-sub="Double-click to rename"
-      onClick=${() => openItem(item)} onAuxClick=${e => e.button === 1 && t && close(t)} onDblClick=${() => { item.editing = true; emit() }}
+function ItemRow({ item, list, index }) {
+  const t = liveTab(item.id), moved = t && t.url !== item.url
+  return html`<div data-key=${item.id} class=${cls('n-row', t?.active && 'active', !t && 'unloaded', drag.key === item.id && 'dragging')}
+      data-tip=${ui.renaming === item.id ? null : t?.title ?? item.title} data-sub="Double-click to rename"
+      onClick=${() => openItem(item)} onAuxClick=${e => e.button === 1 && t && close(t)} onDblClick=${rename(item.id)}
       onContextMenu=${e => menu(e, itemMenu(item))} ...${draggable(item.id, list, index)}>
     <span class="n-icon" data-tip=${moved ? 'Back to Pinned URL' : null} onClick=${moved ? e => { e.stopPropagation(); chrome.tabs.update(t.id, { url: item.url }) } : null}>
-      <${Favicon} src=${t?.favIconUrl || item.favicon}/>${moved && html`<span class="n-reset">${Icon.back}</span>`}
+      <${Favicon} src=${t?.favIconUrl || favicon(item.url)}/>${moved && html`<span class="n-reset">${Icon.back}</span>`}
     </span>
     ${moved && html`<span class="n-slash">/</span>`}
-    ${item.editing ? html`<${Rename} value=${item.title} onDone=${renamed(item)}/>` : html`<span class="n-title">${moved ? t.title : item.title}</span>`}
-    ${t?.audible && html`<button class="n-audio" onClick=${e => { e.stopPropagation(); chrome.tabs.update(t.id, { muted: !t.mutedInfo.muted }) }}>${t.mutedInfo.muted ? Icon.muted : Icon.audio}</button>`}
-    ${rowButtons(itemMenu(item), t && (() => close(t)), true)}
+    ${title(item.id, moved ? t.title : item.title, v => { item.title = v; save() })}
+    ${rowButtons(() => itemMenu(item), t, true)}
   </div>`
 }
 
 function TabRow({ id, index }) {
-  const t = tabs.find(x => x.id === id) ?? tabs.find(x => x.meta.item === id)
-  if (!t) return null
-  const title = t.meta.title ?? t.title
-  return html`<div data-key=${id} class=${cls('n-row', 'n-tab', t.active && 'active', drag.key === id && 'dragging')} data-tip=${ui.renaming === t.id ? null : title} data-sub="Double-click to rename"
-      onClick=${() => activate(t)} onAuxClick=${e => e.button === 1 && close(t)} onDblClick=${() => { ui.renaming = t.id; emit() }}
+  const t = liveTab(id)
+  return html`<div data-key=${id} class=${cls('n-row', t.active && 'active', drag.key === id && 'dragging')} data-tip=${ui.renaming === id ? null : t.title} data-sub="Double-click to rename"
+      onClick=${() => activate(t)} onAuxClick=${e => e.button === 1 && close(t)} onDblClick=${rename(id)}
       onContextMenu=${e => menu(e, tabMenu(t))} ...${draggable(id, 'today', index)}>
     <span class="n-icon"><${Favicon} src=${t.favIconUrl}/></span>
-    ${ui.renaming === t.id
-      ? html`<${Rename} value=${title} onDone=${v => { ui.renaming = null; v ? setMeta(t.id, { title: v }) : emit() }}/>`
-      : html`<span class="n-title">${title}</span>`}
-    ${t.audible && html`<button class="n-audio" onClick=${e => { e.stopPropagation(); chrome.tabs.update(t.id, { muted: !t.mutedInfo.muted }) }}>${t.mutedInfo.muted ? Icon.muted : Icon.audio}</button>`}
-    ${rowButtons(tabMenu(t), () => close(t))}
+    ${title(id, t.title, v => setMeta(id, { title: v }))}
+    ${rowButtons(() => tabMenu(t), t)}
   </div>`
 }
 
 /** A split view shown as one sidebar row holding a mini-tab per pane. */
 function SplitRow({ ids }) {
-  const list = ids.map(id => tabs.find(t => t.id === id)).sort((a, b) => a.ext.tiling.index - b.ext.tiling.index)
+  const list = ids.map(liveTab).sort((a, b) => a.ext.tiling.index - b.ext.tiling.index)
   return html`<div data-key=${ids[0]} class=${cls('n-split', list.some(t => t.active) && 'active')}>
     ${list.map(t => html`<div class=${cls('n-pane', t.active && 'focused')} data-tip=${t.title} onClick=${() => activate(t)} onContextMenu=${e => menu(e, tabMenu(t))}>
-      <span class="n-icon"><${Favicon} src=${t.favIconUrl}/></span><span class="n-title">${t.meta.title ?? t.title}</span>
+      <span class="n-icon"><${Favicon} src=${t.favIconUrl}/></span><span class="n-title">${t.title}</span>
       <button class="n-close" data-tip="Close Split Pane" onClick=${e => { e.stopPropagation(); close(t) }}>${Icon.close}</button>
     </div>`)}
   </div>`
 }
 
-/** Context menu entries for a space. */
-const spaceMenu = s => [
-  ['Edit Theme Color…', () => { ui.dialog = { kind: 'theme', sp: s }; emit() }],
-  ['Rename Space…', () => { ui.dialog = { kind: 'rename', sp: s }; emit() }],
-  ['Change Icon…', () => { ui.dialog = { kind: 'icon', sp: s }; emit() }],
-  ...(S.spaces.length > 1 ? ['-', ['Delete Space', () => deleteSpace(s.id)]] : []),
-]
-
 function Footer() {
   return html`<div class="n-foot">
-    <button class=${cls('n-btn', ui.archive && 'on')} data-tip="Archived Tabs" onClick=${() => { ui.archive = !ui.archive; emit() }}>${Icon.library}</button>
+    <button class=${cls('n-btn', ui.archive && 'on')} data-tip="Archived Tabs" onClick=${() => setUi({ archive: !ui.archive })}>${Icon.library}</button>
     <div class="n-spaces">
       ${S.spaces.map((s, i) => html`<button key=${s.id} class=${cls('n-space', s.id === S.space && 'active')} data-tip=${s.name} data-keys=${i < 9 ? `⌃ ${i + 1}` : null} data-place="above"
-          onClick=${() => setSpace(s.id)} onContextMenu=${e => menu(e, spaceMenu(s))}>
+          onClick=${() => setSpace(s.id)} onContextMenu=${e => menu(e, [
+            ['Edit Theme Color…', () => dialog('theme', s)], ['Rename Space…', () => dialog('rename', s)], ['Change Icon…', () => dialog('icon', s)],
+            ...(S.spaces.length > 1 ? ['-', ['Delete Space', () => deleteSpace(s.id)]] : [])])}>
         ${s.icon ? html`<span class="n-emoji">${s.icon}</span>` : html`<i class="n-dot"/>`}
       </button>`)}
     </div>
