@@ -24,17 +24,10 @@ const commands = () => {
   ].map(([title, run, keys, icon]) => ({ title, run, keys, icon, cmd: true }))
 }
 
-/** Runs an omnibox query, calling back with the latest non-sponsored matches; returns an unsubscribe. */
-function omnibox(query, cb) {
-  const listener = r => r.inputText === query.trimStart() && cb(r.combinedResults.filter(m => m.category !== 'direct-match'))
-  vivaldi.omniboxPrivate.onOmniboxResultChanged.addListener(listener)
-  vivaldi.omniboxPrivate.startOmnibox({ query, preventInlineAutocomplete: true, clearStateBeforeSearching: true, fromSearchField: false, searchEngineGUID: '', focusType: 'INTERACTION_DEFAULT', pageClassification: 'OTHER' })
-  return () => vivaldi.omniboxPrivate.onOmniboxResultChanged.removeListener(listener)
-}
-
 /** Key-cap badges for a shortcut like '⌘ W': one cap per key, or a single combined cap. */
 const Keys = ({ keys, one }) => keys && html`<span class="n-keys">${one ? html`<kbd>${keys}</kbd>` : keys.split(' ').map(k => html`<kbd>${k}</kbd>`)}</span>`
 
+/** Arc's command bar: search/URL entry over Chromium's omnibox, open tabs to switch to, and Actions (Tab). */
 function Palette({ mode, arg }) {
   const t = activeTab()
   const [q, setQ] = useState(mode === 'url' ? t.url : '')
@@ -44,10 +37,17 @@ function Palette({ mode, arg }) {
   const [sel, setSel] = useState(0)
   const input = useSelect()
   useEffect(() => { chrome.topSites.get().then(setTop) }, [])
-  useEffect(() => q.trim() ? omnibox(q, setMatches) : setMatches([]), [q])
+  useEffect(() => {
+    if (!q.trim()) return setMatches([])
+    // Chromium's own autocomplete (history, bookmarks, search suggestions), minus Vivaldi's sponsored direct matches.
+    const listener = r => r.inputText === q.trimStart() && setMatches(r.combinedResults.filter(m => m.category !== 'direct-match'))
+    vivaldi.omniboxPrivate.onOmniboxResultChanged.addListener(listener)
+    vivaldi.omniboxPrivate.startOmnibox({ query: q, preventInlineAutocomplete: true, clearStateBeforeSearching: true, fromSearchField: false, searchEngineGUID: '', focusType: 'INTERACTION_DEFAULT', pageClassification: 'OTHER' })
+    return () => vivaldi.omniboxPrivate.onOmniboxResultChanged.removeListener(listener)
+  }, [q])
 
   const lq = q.trim().toLowerCase(), cmds = n => commands().filter(c => c.title.toLowerCase().includes(lq)).slice(0, n)
-  const switchRow = x => ({ icon: x.favIconUrl, title: x.title, switchTo: true, run: () => activate(x) })
+  const switchRow = x => ({ icon: x.favIconUrl, title: x.title, switchTo: true, run: () => mode === 'split' ? split([arg, x]) : activate(x) })
   const rows = actions ? cmds(7)
     : !lq ? [
       ...tabs.filter(x => !x.active).sort((a, b) => b.lastAccessed - a.lastAccessed).slice(0, 2).map(switchRow),

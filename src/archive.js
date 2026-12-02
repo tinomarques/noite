@@ -1,10 +1,5 @@
 const dateFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
 
-/** "Closed Today", "Closed Yesterday" or "Closed on <date>" for an archive timestamp. */
-function closedOn(at) {
-  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 864e5)
-  return days === 0 ? 'Closed Today' : days === 1 ? 'Closed Yesterday' : `Closed on ${dateFormat.format(at)}`
-}
 
 /** Arc's archive: a space's recently closed tabs as a thumbnail grid, filtered by how they closed; a click restores one. */
 function ArchiveView() {
@@ -12,7 +7,11 @@ function ArchiveView() {
   const [scope, setScope] = useState(S.space)
   const [thumbs, setThumbs] = useState({})
   const list = archived.filter(a => (scope === 'all' || a.space === scope) && (filter === 'all' || (filter === 'auto') === a.auto)).slice(0, 120)
-  const days = list.map(a => closedOn(a.at))
+  // Day headers: "Closed Today", "Closed Yesterday" or "Closed on <date>".
+  const days = list.map(({ at }) => {
+    const d = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 864e5)
+    return d === 0 ? 'Closed Today' : d === 1 ? 'Closed Yesterday' : `Closed on ${dateFormat.format(at)}`
+  })
   useEffect(() => {
     const missing = list.map(a => `thumb.${a.id}`).filter(k => !(k in thumbs))
     if (missing.length) chrome.storage.local.get(missing).then(got => setThumbs(t => ({ ...t, ...Object.fromEntries(missing.map(k => [k, got[k] ?? null])) })))

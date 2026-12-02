@@ -1,3 +1,4 @@
+/** Joins truthy class names. */
 const cls = (...c) => c.filter(Boolean).join(' ')
 
 /** Re-renders the calling component on every store change. */
@@ -113,6 +114,7 @@ function preview(list, keys) {
 /** Wraps a dragged unpinned tab as an item so it can preview inside saved lists. */
 const tabItem = id => { const t = liveTab(id); return { id, url: t.url, title: t.title } }
 
+/** The sidebar: window controls, URL field, favourites, swipeable space pages and the space bar. */
 function Sidebar({ floating }) {
   const t = activeTab(), wv = t && document.getElementById('webview-container').querySelector(`webview[tab_id="${t.id}"]`), web = /^https?:/.test(t?.url)
   return html`<aside class="n-sidebar">
@@ -135,6 +137,7 @@ function Sidebar({ floating }) {
   </aside>`
 }
 
+/** The favourites grid (global across spaces), up to four tiles per row. */
 function Favorites() {
   const ref = useRef()
   useFlip(ref)
@@ -145,6 +148,7 @@ function Favorites() {
   </div>`
 }
 
+/** A favourite tile. */
 function Fav({ item, index }) {
   const t = liveTab(item.id)
   return html`<div data-key=${item.id} class=${cls('n-fav', t?.active && 'active', drag.key === item.id && 'dragging')} data-tip=${t?.title ?? item.title}
@@ -228,6 +232,7 @@ function swipe(e) {
   }, 90)
 }
 
+/** A space's page: pinned tree, divider with Clear, New Tab and today's tabs (blank unless adjacent to the active space). */
 function Page({ sp, near }) {
   const ref = useRef()
   useFlip(ref)
@@ -269,7 +274,7 @@ function Rename({ value, onDone }) {
 
 /** A row's title, or its inline editor while renaming; `commit` stores a non-empty new title. */
 const title = (id, text, commit) => ui.renaming === id
-  ? html`<${Rename} value=${text} onDone=${v => { ui.renaming = null; v ? commit(v) : emit() }}/>`
+  ? html`<${Rename} value=${text} onDone=${v => { if (ui.renaming !== id) return; ui.renaming = null; v ? commit(v) : emit() }}/>`
   : html`<span class="n-title">${text}</span>`
 
 /** Trailing buttons shown on hover: audio toggle (when playing), "…" (the row's lazily built menu) and close/unload for live tab `t`. */
@@ -278,6 +283,7 @@ const rowButtons = (entries, t, pinned) => html`
   <button class="n-more" data-tip="More" onClick=${e => menu(e, entries(), e.currentTarget)}>${Icon.more}</button>
   ${t && html`<button class="n-close" data-tip=${pinned ? 'Close and Keep Pinned' : 'Archive this tab'} data-keys="⌘ W" onClick=${e => { e.stopPropagation(); close(t) }}>${pinned ? Icon.minus : Icon.close}</button>`}`
 
+/** A pinned folder row and, when open, its children. */
 function FolderRow({ item, list, index }) {
   const entries = [['Rename…', rename(item.id)], ['New Folder Inside', () => addFolder(item.children)], '-', ['Delete Folder', () => unpin(item.id)]]
   return html`<div data-key=${item.id} class=${cls('n-folder', item.open && 'open')}>
@@ -291,6 +297,7 @@ function FolderRow({ item, list, index }) {
   </div>`
 }
 
+/** A pinned tab row; a tab navigated away from its pinned URL shows "/" and offers going back. */
 function ItemRow({ item, list, index }) {
   const t = liveTab(item.id), moved = t && t.url !== item.url
   return html`<div data-key=${item.id} class=${cls('n-row', t?.active && 'active', !t && 'unloaded', drag.key === item.id && 'dragging')}
@@ -306,6 +313,7 @@ function ItemRow({ item, list, index }) {
   </div>`
 }
 
+/** An unpinned tab row. */
 function TabRow({ id, index }) {
   const t = liveTab(id)
   return html`<div data-key=${id} class=${cls('n-row', t.active && 'active', drag.key === id && 'dragging')} data-tip=${ui.renaming === id ? null : t.title} data-sub="Double-click to rename"
@@ -328,6 +336,7 @@ function SplitRow({ ids }) {
   </div>`
 }
 
+/** The bottom bar: archive, space icons and new space. */
 function Footer() {
   return html`<div class="n-foot">
     <button class=${cls('n-btn', ui.archive && 'on')} data-tip="Archived Tabs" onClick=${() => setUi({ archive: !ui.archive })}>${Icon.library}</button>

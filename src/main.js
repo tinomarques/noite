@@ -1,17 +1,17 @@
-/** Arc's shortcuts, keyed by Vivaldi's combination strings; claimed from Vivaldi's own bindings at startup. */
+/** Arc's shortcuts, keyed by Vivaldi's combination strings (modifiers ordered ctrl, alt, shift, meta); claimed from Vivaldi's own bindings at startup. */
 const KEYS = {
   'meta+t': () => openPalette('new'),
   'meta+l': () => openPalette('url'),
   'meta+s': () => toggleSidebar(),
   'meta+d': () => { const t = activeTab(); t && (t.meta.item ? unpin(t.meta.item) : pin(t)) },
-  'meta+shift+c': () => activeTab() && copy(activeTab().url),
+  'shift+meta+c': () => activeTab() && copy(activeTab().url),
   'ctrl+shift+=': () => activeTab() && openPalette('split', activeTab()),
   'ctrl+shift+-': () => activeTab()?.ext.tiling && unsplit(activeTab()),
-  'meta+alt+left': () => stepSpace(-1),
-  'meta+alt+right': () => stepSpace(1),
-  'meta+alt+up': () => stepTab(-1),
-  'meta+alt+down': () => stepTab(1),
-  'meta+alt+n': () => addFolder(),
+  'alt+meta+left': () => stepSpace(-1),
+  'alt+meta+right': () => stepSpace(1),
+  'alt+meta+up': () => stepTab(-1),
+  'alt+meta+down': () => stepTab(1),
+  'alt+meta+n': () => addFolder(),
   ...Object.fromEntries([...'123456789'].map((n, i) => [`ctrl+${n}`, () => S.spaces[i] && setSpace(S.spaces[i].id)])),
 }
 
@@ -37,11 +37,11 @@ async function claimPrefs() {
   on(vivaldi.tabsPrivate.onKeyboardShortcut, (wid, combo) => wid === WID && KEYS[combo.toLowerCase()]?.())
 }
 
-/** Vivaldi's own window-button placement (in its core document, main.html), which we route through placeButtons. */
-let placeNative
+/** Vivaldi's core document (main.html): it owns the window-button placement shared by every window. */
+let core
 
 /** Shows the macOS window buttons at Arc's spot while the sidebar is visible, hiding them otherwise. */
-const placeButtons = () => placeNative(WID, S.hidden && !ui.peek ? 'hidden' : 'mediumPadding')
+const placeButtons = () => core.noiteNative(WID, S.hidden && !ui.peek ? 'hidden' : 'mediumPadding')
 
 /** Arc-style tooltip: after a short hover on any [data-tip], a dark pill with optional key-caps and a subtitle. */
 function Tooltip() {
@@ -69,6 +69,7 @@ function Tooltip() {
   </div>`
 }
 
+/** The mod's root: theme variables, window buttons, sidebar (docked or peeking), page overlays and dialogs. */
 function App() {
   useStore()
   const sp = space(), dark = isDark(sp)
@@ -100,11 +101,17 @@ async function main() {
   while (!document.getElementById('browser') || !window.vivaldiWindowId) await new Promise(r => setTimeout(r, 30))
   WID = window.vivaldiWindowId
   const style = document.head.appendChild(Object.assign(document.createElement('style'), { textContent: CSS }))
-  // Vivaldi re-places the window buttons on its own layout changes; route its calls for this window through us.
-  const wp = chrome.extension.getViews().find(v => v.location.pathname === '/main.html').vivaldi.windowPrivate
-  placeNative = wp.setControlButtonsPosition
-  wp.setControlButtonsPosition = (id, ...rest) => id === WID ? placeButtons() : placeNative(id, ...rest)
-  cleanups.push(() => wp.setControlButtonsPosition = placeNative)
+  // Vivaldi re-places the window buttons on its own layout changes. One override in the core routes each modded window's
+  // calls to that window's placeButtons (registered per window id); other windows keep Vivaldi's placement.
+  core = chrome.extension.getViews().find(v => v.location.pathname === '/main.html')
+  const wp = core.vivaldi.windowPrivate
+  if (!core.noitePlacers) {
+    core.noitePlacers = new Map()
+    core.noiteNative = wp.setControlButtonsPosition
+    wp.setControlButtonsPosition = (id, ...rest) => core.noitePlacers.has(id) ? core.noitePlacers.get(id)() : core.noiteNative(id, ...rest)
+  }
+  core.noitePlacers.set(WID, placeButtons)
+  cleanups.push(() => core.noitePlacers.delete(WID))
   await load()
   watchTabs()
   refresh()
