@@ -148,11 +148,17 @@ function Sidebar({ floating }) {
     <${Favorites}/>
     <${Pages}/>
     <${Footer}/>
-    ${!floating && html`<div class="n-resize" onPointerDown=${e => track(e, m => { S.width = clamp(m.clientX, 200, 480); e.target.parentNode.style.width = `${S.width}px` }, save)}/>`}
+    ${!floating && html`<div class="n-resize" onPointerDown=${resize}/>`}
   </aside>`
 }
 
 /** The favourites grid (global across spaces), up to four tiles per row. */
+/** Drags the sidebar's right edge: the sidebar and the page's left edge follow live (direct writes), then the width persists. */
+function resize(e) {
+  const aside = e.target.parentNode.style, main = document.getElementById('main').style
+  track(e, m => { S.width = clamp(m.clientX, 200, 480); aside.width = main.paddingLeft = `${S.width}px` }, () => { aside.removeProperty('width'); main.removeProperty('padding-left'); save() })
+}
+
 function Favorites() {
   const ref = useRef()
   useFlip(ref)
@@ -244,10 +250,16 @@ function swipe(e) {
     swipe0 = null
     g.strip.classList.add('settle')
     document.documentElement.classList.remove('n-swiping')
-    g.app.removeProperty('background-color')
-    g.stack.removeProperty('--browserBackgroundColor')
-    if (Math.abs(g.x) > g.w * .25 && other) return setSpace(other.id)
-    g.strip.style.transform = `translateX(${-100 * g.i}%)`
+    const next = Math.abs(g.x) > g.w * .25 && other, unset = () => { g.app.removeProperty('background-color'); g.stack.removeProperty('--browserBackgroundColor') }
+    if (!next) {
+      unset()
+      return g.strip.style.transform = `translateX(${-100 * g.i}%)`
+    }
+    // Glide to the target colour, keeping it inline until the new space's variables have rendered (no flash back).
+    g.app.backgroundColor = g[other.id]
+    g.stack.setProperty('--browserBackgroundColor', g[other.id])
+    setSpace(other.id)
+    setTimeout(unset)
   }, TIMING.swipeIdle)
 }
 

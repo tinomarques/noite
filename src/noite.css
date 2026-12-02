@@ -10,7 +10,7 @@
  * so Vivaldi rounds them with an overlay (#webpage-stack / tile ::after) that paints the corners in the window background,
  * plus a ::before border: feed both our frame colours, the card radius and a hairline.
  */
-#browser #webpage-stack { --radius: var(--r2); --colorBorder: transparent; --browserBackgroundColor: var(--n-bg); --browserBlurredImage: var(--n-bg-img); --browserBackgroundPosition: 0 0; --browserBackgroundRepeat: repeat; --browserBackgroundSize: auto; }
+#browser #webpage-stack { margin: 0 !important; --radius: var(--r2); --colorBorder: transparent; --browserBackgroundColor: var(--n-bg); --browserBlurredImage: var(--n-bg-img); --browserBackgroundPosition: 0 0; --browserBackgroundRepeat: repeat; --browserBackgroundSize: auto; }
 #browser .webpageview { border-radius: var(--r2); box-shadow: var(--sh-card); }
 #browser .webpageview::before { outline: none !important; }
 #browser #webpage-stack .tiled { gap: var(--sp-card); }
@@ -169,7 +169,7 @@
   :is(.n-empty, .n-archive) { position: fixed; z-index: 5; inset: var(--sp-card) var(--sp-card) var(--sp-card) var(--n-w); border-radius: var(--r2); box-shadow: var(--sh-tile); }
 
   /* Modals: command bar, prompt, theme editor — paper, one radius, one shadow, one entrance. */
-  .n-modal-bg { position: fixed; z-index: 100; inset: 0; background: color-mix(in srgb, var(--n-bg) 55%, transparent); animation: n-fade var(--dur-fast); }
+  .n-modal-bg { position: fixed; z-index: 100; inset: 0; -webkit-app-region: no-drag; background: color-mix(in srgb, var(--n-bg) 55%, transparent); animation: n-fade var(--dur-fast); }
   .n-modal-bg.clear { background: none; }
   :is(.n-palette, .n-prompt, .n-theme) { border-radius: 13px; corner-shape: var(--sq); box-shadow: var(--sh-panel); animation: n-pop var(--dur-pop) var(--ease-pop); }
 
@@ -249,6 +249,7 @@
   .n-arch-head { position: sticky; top: 0; z-index: 1; height: 64px; padding: 0 24px; display: flex; align-items: center; gap: var(--sp-card); background: inherit; }
   .n-arch-title { font-size: var(--fs5); font-weight: 700; }
   :is(.n-arch-space, .n-seg, .n-arch-gear) { background: rgba(var(--ink), var(--a2)); border-radius: var(--r3); }
+  .n-arch-gear:hover { background: rgba(var(--ink), var(--a3)); }
   .n-arch-space { gap: var(--sp-inset); padding: 6px var(--sp-card); font-size: var(--fs5); font-weight: 700; }
   .n-caret { font-size: 9px; opacity: .6; }
   .n-seg { margin-left: auto; display: flex; padding: 3px; }
