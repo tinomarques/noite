@@ -1,5 +1,5 @@
-/** Opens the command bar: 'new' (new tab), 'url' (edit the current URL) or 'split' (pick a page to split with `arg`). */
-const openPalette = (mode, arg) => setUi({ palette: { mode, arg } })
+/** Opens the command bar: 'new' (new tab), 'url' (edit the current URL) or 'split' (pick a page to split with `arg`, on its `side`). */
+const openPalette = (mode, arg, side) => setUi({ palette: { mode, arg, side } })
 /** Opens a space dialog ('theme', 'rename' or 'icon') for space `sp`. */
 const dialog = (kind, sp) => setUi({ dialog: { kind, id: sp.id } })
 
@@ -28,7 +28,7 @@ const commands = () => {
 const Keys = ({ keys, one }) => keys && html`<span class="n-keys">${one ? html`<kbd>${keys}</kbd>` : keys.split(' ').map(k => html`<kbd>${k}</kbd>`)}</span>`
 
 /** Arc's command bar: search/URL entry over Chromium's omnibox, open tabs to switch to, and Actions (Tab). */
-function Palette({ mode, arg }) {
+function Palette({ mode, arg, side }) {
   const t = activeTab()
   const [q, setQ] = useState(mode === 'url' ? t.url : '')
   const [matches, setMatches] = useState([])
@@ -64,7 +64,7 @@ function Palette({ mode, arg }) {
   const go = r => {
     setUi({ palette: null })
     if (r.run) return r.run()
-    if (mode === 'split') return (r.tab ? Promise.resolve(r.tab) : create(r.url, { space: S.space })).then(n => split([arg, n]))
+    if (mode === 'split') return (r.tab ? Promise.resolve(r.tab) : create(r.url, { space: S.space })).then(n => addSplit(arg, n, side))
     if (r.tab) return activate(r.tab)
     mode === 'url' ? chrome.tabs.update(t.id, { url: r.url }) : newTab(r.url)
   }

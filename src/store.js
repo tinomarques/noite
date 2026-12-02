@@ -254,6 +254,14 @@ async function split(list) {
   await Promise.all(list.map((t, index) => setExt(t.id, e => e.tiling = { id, layout: 'row', type: 'selection', index })))
 }
 
+/** Adds tab `n` beside `t` ('left' or right) in `t`'s split, or splits the two. */
+async function addSplit(t, n, side) {
+  if (!t.ext.tiling) return split(side === 'left' ? [n, t] : [t, n])
+  const panes = tabs.filter(x => x.ext.tiling?.id === t.ext.tiling.id).sort((a, b) => a.ext.tiling.index - b.ext.tiling.index), { id, layout } = t.ext.tiling
+  panes.splice(panes.indexOf(t) + (side !== 'left'), 0, n)
+  await Promise.all(panes.map((x, index) => setExt(x.id, e => e.tiling = { id, layout, type: 'selection', index })))
+}
+
 /** Removes a tab from its split; a split left with one tab is dissolved. */
 async function unsplit(t) {
   const rest = tabs.filter(x => x.ext.tiling?.id === t.ext.tiling.id && x !== t)

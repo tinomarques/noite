@@ -3,7 +3,7 @@
 // Usage: node dev.mjs [port] [--watch]      (start Vivaldi with --remote-debugging-port=<port>)
 import { readFileSync, writeFileSync, mkdirSync, watch } from 'node:fs'
 
-const files = ['vendor/htm-preact.js', 'src/theme.js', 'src/icons.js', 'src/store.js', 'src/sidebar.js', 'src/palette.js', 'src/extensions.js', 'src/archive.js', 'src/main.js']
+const files = ['vendor/htm-preact.js', 'src/theme.js', 'src/icons.js', 'src/store.js', 'src/sidebar.js', 'src/palette.js', 'src/extensions.js', 'src/panes.js', 'src/archive.js', 'src/main.js']
 const [port, flag] = process.argv.slice(2)
 process.chdir(import.meta.dirname)
 
