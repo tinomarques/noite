@@ -38,7 +38,7 @@ let peekTimer, inPeek = false
 function peek(open, now) {
   clearTimeout(peekTimer)
   if (open) return ui.peek || setUi({ peek: true })
-  peekTimer = setTimeout(() => ui.menu || drag.key != null || inPeek || setUi({ peek: false }), now ? 0 : 350)
+  peekTimer = setTimeout(() => ui.menu || drag.key != null || inPeek || setUi({ peek: false }), now ? 0 : MOTION.grace)
 }
 
 /**
@@ -72,7 +72,7 @@ function Tooltip() {
         if (el === cur) return
         hide()
         cur = el
-        if (el) timer = setTimeout(() => setTip({ el, r: el.getBoundingClientRect() }), 650)
+        if (el) timer = setTimeout(() => setTip({ el, r: el.getBoundingClientRect() }), MOTION.tip)
       },
     })
   }, [])
@@ -115,7 +115,9 @@ function App() {
 async function main() {
   while (!document.getElementById('browser') || !window.vivaldiWindowId) await new Promise(r => setTimeout(r, 30))
   WID = window.vivaldiWindowId
-  const style = document.head.appendChild(Object.assign(document.createElement('style'), { textContent: CSS }))
+  const style = document.head.appendChild(Object.assign(document.createElement('style'), {
+    textContent: `:root { ${['fast', 'pop', 'slide', 'settle'].map(k => `--dur-${k}: ${MOTION[k]}ms;`).join(' ')} ${Object.entries(MOTION.ease).map(([k, v]) => `--ease-${k}: ${v};`).join(' ')} }\n${CSS}`,
+  }))
   // The sidebar draws the macOS window buttons at Arc's exact spot (Vivaldi only offers preset positions), so the native
   // ones stay hidden. Vivaldi re-places them on its own layout changes: one override in the core hides them for modded windows.
   core = chrome.extension.getViews().find(v => v.location.pathname === '/main.html')

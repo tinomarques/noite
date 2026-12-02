@@ -99,7 +99,7 @@ function useFlip(ref) {
       const r = el.getBoundingClientRect(), old = rects.current.get(el.dataset.key)
       next.set(el.dataset.key, r)
       if (old && (old.top !== r.top || old.left !== r.left))
-        el.animate([{ transform: `translate(${old.left - r.left}px, ${old.top - r.top}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.25,1.25,.4,1)' })
+        el.animate([{ transform: `translate(${old.left - r.left}px, ${old.top - r.top}px)` }, { transform: 'none' }], { duration: MOTION.slide, easing: MOTION.ease.spring })
     }
     rects.current = next
   })
@@ -235,7 +235,7 @@ function swipe(e) {
     g.app.removeProperty('--n-bg')
     if (Math.abs(g.x) > g.w * .25 && other) return setSpace(other.id)
     g.strip.style.transform = `translateX(${-100 * g.i}%)`
-  }, 90)
+  }, MOTION.swipeIdle)
 }
 
 /** A space's page: pinned tree, divider with Clear, New Tab and today's tabs (blank unless adjacent to the active space). */

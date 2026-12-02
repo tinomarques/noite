@@ -1,3 +1,13 @@
+/**
+ * Motion core rules, shared by CSS (emitted as --dur-* / --ease-* on :root) and JS animations/timers: durations in ms.
+ * fast: hover/press fades · pop: panels and small state changes · slide: exits · settle: entrances and snaps
+ * grace: hover-out delay before the peeking sidebar leaves · tip: tooltip delay · swipeIdle: wheel silence that ends a swipe.
+ */
+const MOTION = {
+  fast: 100, pop: 160, slide: 260, settle: 340, grace: 350, tip: 650, swipeIdle: 90,
+  ease: { out: 'cubic-bezier(.2, .9, .3, 1)', in: 'cubic-bezier(.4, 0, 1, 1)', pop: 'cubic-bezier(.2, .9, .3, 1.15)', settle: 'cubic-bezier(.25, 1, .35, 1)', spring: 'cubic-bezier(.25, 1.25, .4, 1)' },
+}
+
 /** Parses '#rrggbb' into [r, g, b]. */
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
 
