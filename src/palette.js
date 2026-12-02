@@ -5,7 +5,7 @@ const dialog = (kind, sp) => setUi({ dialog: { kind, id: sp.id } })
 
 /**
  * Command bar actions, named as in The Browser Company's own list of Arc's command bar actions (its leading order as in
- * Arc's Actions view): { title, run, keys, icon }. Actions for Arc features this browser lacks (Little Arc, Notes,
+ * Arc's Actions view): { title, run, keys, icon, ext }. Actions for Arc features this browser lacks (Little Arc, Notes,
  * Easels, Captures, Boosts) are left out.
  */
 const commands = () => {
@@ -13,6 +13,8 @@ const commands = () => {
   const resetSpace = l => l.forEach(k => S.items[k].children ? resetSpace(S.items[k].children) : (x => x && x.url !== S.items[k].url && chrome.tabs.update(x.id, { url: S.items[k].url }))(liveTab(k)))
   const zoom = f => chrome.tabs.getZoom(t.id).then(z => chrome.tabs.setZoom(t.id, f && z * f))
   return [
+    // As in Arc, the installed extensions lead: "Extension" with the extension's chip.
+    ...exts().filter(a => a.enabled).map(a => [`Extension ${a.name}`, () => runExt(a.id, document.querySelector('[data-tip="Extensions"]')?.getBoundingClientRect() ?? new DOMRect(innerWidth / 2, 40, 0, 0)), null, Icon.puzzle, a]),
     ...(t ? [
       item ? ['Close Tab', () => close(t), '⌘ W', Icon.close] : ['Archive Tab', () => close(t), '⌘ W', Icon.library],
       ['Favorite Tab', () => item ? move(t.meta.item, S.favorites, S.favorites.length) : pin(t, S.favorites), null, Icon.star],
@@ -20,7 +22,8 @@ const commands = () => {
     ] : []),
     [S.hidden ? 'Show Sidebar' : 'Hide Sidebar', toggleSidebar, '⌘ S', Icon.toggle],
     ...(t ? [
-      ['Copy Current URL', () => copy(t.url), '⇧ ⌘ C', Icon.link],
+      ['Copy URL', () => copy(t.url), '⇧ ⌘ C', Icon.copy],
+      ['Copy URL as Markdown', () => copy(`[${t.title}](${t.url})`), '⌥ ⇧ ⌘ C', Icon.copy],
       t.ext.tiling ? ['Remove Split View', () => unsplit(t), '⌃ ⇧ -', Icon.split] : ['Add Split View', () => openPalette('split', t), '⌃ ⇧ =', Icon.split],
       ...(t.ext.tiling ? [['Expand Current Split', () => panes.forEach(x => setExt(x.id, e => e.tiling = null)), null, Icon.split]] : []),
       ['Duplicate Current Tab', () => newTab(t.url), null, Icon.plus],
@@ -48,10 +51,9 @@ const commands = () => {
     ['New Incognito Window', () => chrome.windows.create({ incognito: true }), '⇧ ⌘ N', Icon.plus],
     ['Minimize Window', () => chrome.windows.update(WID, { state: 'minimized' }), '⌘ M', Icon.minus],
     ['Close Window', () => chrome.windows.remove(WID), '⇧ ⌘ W', Icon.close],
-    ...exts().filter(a => a.enabled).map(a => [a.name, () => runExt(a.id, document.querySelector('[data-tip="Extensions"]')?.getBoundingClientRect() ?? new DOMRect(innerWidth / 2, 40, 0, 0)), null, html`<img src=${a.badgeIcon}/>`]),
     ['Add Extension…', () => newTab('https://chromewebstore.google.com/'), null, Icon.puzzle],
     ['Manage Extensions…', () => newTab('chrome://extensions'), null, Icon.puzzle],
-  ].map(([title, run, keys, icon]) => ({ title, run, keys, icon, cmd: true }))
+  ].map(([title, run, keys, icon, ext]) => ({ title, run, keys, icon, ext, cmd: true }))
 }
 
 /** Key-cap badges for a shortcut like '⌘ W': one cap per key, or a single combined cap. */
@@ -82,16 +84,19 @@ function Palette({ mode, arg, side }) {
   // Tabs to offer: not the current one, nor (when picking a split partner) one already in that split.
   const others = tabs.filter(x => !x.active && !(mode === 'split' && x.ext.tiling && x.ext.tiling.id === arg.ext.tiling?.id))
   const recent = others.slice().sort((a, b) => b.lastAccessed - a.lastAccessed).slice(0, 4).map(switchRow)
+  // As in Arc, an action named by the query is the top hit; other matching actions follow the first result.
+  const hits = mode === 'new' && lq ? cmds(2) : [], lead = hits[0]?.title.toLowerCase().startsWith(lq) ? hits.splice(0, 1) : []
+  const omni = matches.slice(0, 6).map(m => /search/.test(m.category)
+    ? { search: true, title: m.contents, url: m.destinationUrl }
+    : { icon: m.faviconUrl, title: m.description || m.contents, sub: host(m.destinationUrl), url: m.destinationUrl })
   const rows = actions ? cmds(7)
     : !lq ? [
       ...recent,
       ...top.filter(s => !tabs.some(x => x.url === s.url)).slice(0, 5 - recent.length).map(s => ({ icon: favicon(s.url), title: s.title, sub: host(s.url), url: s.url })),
     ] : [
+      ...lead,
       ...(mode !== 'url' ? others.filter(x => `${x.title} ${x.url}`.toLowerCase().includes(lq)).slice(0, 2).map(switchRow) : []),
-      ...matches.slice(0, 6).map(m => /search/.test(m.category)
-        ? { search: true, title: m.contents, url: m.destinationUrl }
-        : { icon: m.faviconUrl, title: m.description || m.contents, sub: host(m.destinationUrl), url: m.destinationUrl }),
-      ...(mode === 'new' ? cmds(2) : []),
+      ...omni.slice(0, 1), ...hits, ...omni.slice(1),
     ]
   const go = r => {
     setUi({ palette: null })
@@ -108,16 +113,15 @@ function Palette({ mode, arg, side }) {
   }
   return html`<div class="n-palette">
       <div class="n-pal-input">
-        <span class="n-pal-glyph">${mode === 'url' && !actions ? html`<${Favicon} src=${t.favIconUrl}/>` : Icon.search}</span>
+        <span class="n-pal-glyph">${actions ? Icon.search : lq && rows[0] ? (rows[0].cmd ? rows[0].icon : rows[0].search ? Icon.search : html`<${Favicon} src=${rows[0].icon}/>`) : mode === 'url' ? html`<${Favicon} src=${t.favIconUrl}/>` : Icon.search}</span>
         ${actions && html`<span class="n-chip">Actions</span>`}
         <input ref=${input} value=${q} placeholder=${actions ? 'Search...' : 'Search or Enter URL...'} spellcheck="false"
           onInput=${e => { setQ(e.target.value); setSel(0) }} onKeyDown=${key}/>
-        ${q && !actions && html`<span class="n-pal-hint">Search Actions <kbd>Tab</kbd></span>`}
       </div>
       ${rows.length > 0 && html`<div class="n-pal-rows">
         ${rows.map((r, i) => html`<div class=${cls('n-pal-row', i === sel && 'sel')} onMouseMove=${() => i !== sel && setSel(i)} onClick=${() => go(r)}>
           <span class=${cls('n-pal-icon', r.cmd && 'tile')}>${r.search ? Icon.search : r.cmd ? r.icon : html`<${Favicon} src=${r.icon}/>`}</span>
-          <span class="n-pal-title">${r.title}${r.sub && html`<span class="n-pal-sub"> — ${r.sub}</span>`}</span>
+          <span class="n-pal-title">${r.ext ? html`Extension<span class="n-pal-ext"><img src=${r.ext.badgeIcon}/>${r.ext.name}</span>` : r.title}${r.sub && html`<span class="n-pal-sub"> — ${r.sub}</span>`}</span>
           ${r.switchTo && html`<span class="n-pal-switch">${r.switchTo} <kbd>${Icon.arrow}</kbd></span>`}
           <${Keys} keys=${r.keys} one/>
         </div>`)}

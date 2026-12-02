@@ -49,8 +49,8 @@ const copy = url => {
 
 /**
  * Shows a native context menu at the pointer (or under `anchor`). Entries are '-' separators or [label, handler, checked?,
- * enabled?, shortcut?], where a checked of true/false makes a checkbox, an array in place of the handler makes a submenu
- * and a shortcut is a key combo ('meta+t').
+ * enabled?], where a checked of true/false makes a checkbox and an array in place of the handler makes a submenu.
+ * (Vivaldi's native menus draw no shortcuts on macOS, so Arc's key hints can't be shown.)
  */
 function menu(e, entries, anchor) {
   e.preventDefault()
@@ -58,7 +58,7 @@ function menu(e, entries, anchor) {
   const handlers = []
   const build = list => list.map(x => x === '-' ? { separator: {} } : Array.isArray(x[1])
     ? { item: { id: handlers.push(null) - 1, name: x[0], type: 'folder', enabled: true }, children: build(x[1]) }
-    : { item: { id: handlers.push(x[1]) - 1, name: x[0], type: x[2] == null ? 'command' : 'checkbox', checked: !!x[2], enabled: x[3] !== false, ...x[4] && { shortcut: x[4], showshortcut: true } } })
+    : { item: { id: handlers.push(x[1]) - 1, name: x[0], type: x[2] == null ? 'command' : 'checkbox', checked: !!x[2], enabled: x[3] !== false } })
   const children = build(entries)
   const onAction = a => handlers[a.id]()
   const onClose = () => { vivaldi.menubarMenu.onAction.removeListener(onAction); vivaldi.menubarMenu.onClose.removeListener(onClose); ui.menu = false; S.hidden && !document.querySelector('.n-sidebar:hover') && peek(false) }
@@ -245,14 +245,14 @@ const tabItem = id => { const t = liveTab(id); return { id, url: t.url, title: t
 function Sidebar() {
   const t = activeTab(), wv = webviewOf(t), web = /^https?:/.test(t?.url)
   return html`<aside class=${cls('n-sidebar', S.hidden && !ui.peek && 'hidden', S.hidden && ui.peek != null && 'float')}
-      onMouseEnter=${() => S.hidden && peek(true)} onMouseLeave=${e => S.hidden && (e.relatedTarget || e.clientY > 46 || e.clientX > 84) && peek(false)}>
+      onMouseEnter=${() => S.hidden && peek(true, TIMING.peekIn)} onMouseLeave=${e => S.hidden && (e.relatedTarget || e.clientY > 46 || e.clientX > 84) && peek(false)}>
     <div class="n-head">
       <div class="n-lights">${[
         ['#ff5f57', Icon.lightClose, () => chrome.windows.remove(WID)],
         ['#febc2e', Icon.lightMinus, () => chrome.windows.update(WID, { state: 'minimized' })],
         ['#28c840', Icon.lightZoom, e => chrome.windows.get(WID).then(w => chrome.windows.update(WID, { state: w.state === 'normal' ? (e.altKey ? 'maximized' : 'fullscreen') : 'normal' }))],
       ].map(([c, icon, act]) => html`<button class="n-light" style=${{ '--c': c }} onClick=${act}>${icon}</button>`)}</div>
-      <button class="n-btn n-toggle" data-tip=${S.hidden ? 'Lock sidebar' : 'Hide sidebar'} data-keys="⌘ S" onClick=${toggleSidebar}>${Icon.toggle}</button>
+      <button class="n-btn n-toggle" data-tip=${S.hidden ? 'Lock sidebar' : null} data-keys=${S.hidden ? '⌘ S' : null} onClick=${toggleSidebar}>${Icon.toggle}</button>
       <button class="n-btn" data-tip="Go back" data-keys="⌘ [" disabled=${!wv?.canGoBack()} onClick=${() => chrome.tabs.goBack(t.id)}>${Icon.back}</button>
       <button class="n-btn" data-tip="Go forward" data-keys="⌘ ]" disabled=${!wv?.canGoForward()} onClick=${() => chrome.tabs.goForward(t.id)}>${Icon.forward}</button>
       <button class="n-btn" data-tip="Reload this page" data-keys="⌘ R" disabled=${!t} onClick=${() => chrome.tabs.reload(t.id)}>${Icon.reload}</button>
@@ -307,10 +307,10 @@ const rename = id => () => setUi({ renaming: id })
 
 /**
  * The menu head shared by tabs and saved items, in Arc's order (its Share, Change Icon and Customize Page have no
- * counterpart here): the selected tab's Copy Link shows ⇧⌘C, and Mute is greyed out while silent.
+ * counterpart here); Mute is greyed out while silent.
  */
 const head = (t, url, id) => [
-  ['Copy Link', () => copy(url), null, true, t?.active && 'shift+meta+c'],
+  ['Copy Link', () => copy(url)],
   '-',
   ['Rename…', rename(id)],
   [t?.mutedInfo.muted ? 'Unmute' : 'Mute', () => chrome.tabs.update(t.id, { muted: !t.mutedInfo.muted }), null, !!(t?.audible || t?.mutedInfo.muted)],
@@ -533,6 +533,6 @@ function Footer() {
         ${s.icon ? html`<span class="n-emoji">${s.icon}</span>` : html`<i class="n-dot"/>`}
       </button>`)}
     </div>
-    <button class="n-btn" onClick=${e => menu(e, [['New Space', addSpace], ['New Folder', addFolder], '-', ['New Split', () => openPalette('split', activeTab()), null, !!activeTab(), 'ctrl+shift+='], ['New Tab', () => openPalette('new'), null, true, 'meta+t']], e.currentTarget)}>${Icon.plusLarge}</button>
+    <button class="n-btn" onClick=${e => menu(e, [['New Space', addSpace], ['New Folder', addFolder], '-', ['New Split', () => openPalette('split', activeTab()), null, !!activeTab()], ['New Tab', () => openPalette('new')]], e.currentTarget)}>${Icon.plusLarge}</button>
   </div>`
 }

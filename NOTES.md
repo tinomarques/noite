@@ -87,6 +87,15 @@ Arc stores per-space palettes in `~/Library/Application Support/Arc/StorableSide
 - Library button hover: a list of recent downloads above the bottom bar.
 - Split panes (2024–26 footage): every pane has a header whether the sidebar is shown or hidden; the focused or hovered
   pane adds reload, site controls and the split menu.
+- Peek: Arc waits ≈120 ms (±40) with the pointer on the left edge before the sidebar slides in (≈80–100 ms), measured
+  from a 60 fps recording of the user's Arc.
+- The docked sidebar toggle has no tooltip (none after 4 s of hover); hidden, it reads "Lock sidebar ⌘S".
+- Command bar: typing an action's name makes it the top hit ("Copy URL ⇧⌘C" above the "copy url" search row, then
+  "Copy URL as Markdown ⌥⇧⌘C"); the input glyph becomes the top hit's icon; no "Search Actions" hint while typing.
+  Selected-row tile and key caps are white with dark glyphs, others neutral grey. The Actions view opens with one
+  "Extension ‹chip›" row per installed extension.
+- Vivaldi names ⌃⇧= / ⌃⇧- `Ctrl+Shift+=` / `Ctrl+Shift+-` in `onKeyboardShortcut`. Its native context menus draw no
+  shortcuts on macOS whatever `shortcut`/`showshortcut` say, so Arc's menu key hints can't be shown.
 
 ## Backlog
 

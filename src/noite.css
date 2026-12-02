@@ -228,17 +228,18 @@
   .n-pal-input input { all: unset; flex: 1; min-width: 0; font-size: var(--fs5); font-weight: 500; color: inherit; caret-color: var(--n-accent); }
   .n-pal-input input::placeholder { color: rgba(var(--ink), var(--a6)); }
   .n-pal-glyph { display: flex; color: rgba(var(--ink), var(--a8)); }
-  .n-pal-hint { display: flex; align-items: center; gap: 6px; color: rgba(var(--ink), var(--a7)); font-size: var(--fs2); font-weight: 500; white-space: nowrap; }
   .n-chip { font-weight: 600; font-size: var(--fs4); padding: 4px 11px; border-radius: var(--pill); margin-right: -2px; }
+  .n-pal-ext { display: inline-flex; align-items: center; gap: 5px; margin-left: var(--sp-inset); padding: 2px 7px; border-radius: var(--r1); background: rgba(var(--ink), var(--a2)); vertical-align: middle;
+    img { width: 14px; height: 14px; } }
   .n-pal-rows { margin: 0 var(--sp-inset); padding: var(--sp-inset) 0; border-top: .5px solid rgba(var(--ink), var(--a1)); }
   .n-pal-row { height: 45px; margin-bottom: 5px; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 14px; border-radius: var(--r3); font-size: var(--fs3); }
   .n-pal-row:last-child { margin-bottom: 0; }
   .n-pal-icon { width: var(--icon); display: flex; justify-content: center; color: rgba(var(--ink), var(--a8)); img { width: var(--icon); height: var(--icon); } }
   .n-pal-icon:is(.tile, .n-pal-row.sel *) { width: var(--btn-sm); height: var(--btn-sm); margin: 0 -4px; align-items: center; border-radius: var(--r2); font-size: var(--fs3); }
-  :is(.n-pal-icon.tile, .n-pal-row > .n-keys kbd) { background: color-mix(in srgb, var(--n-accent) 14%, transparent); color: var(--n-accent); }
+  /* As in Arc 2026: neutral grey tiles and key caps, turning white with dark glyphs on the selected row. */
+  :is(.n-pal-icon.tile, .n-pal-row > .n-keys kbd) { background: rgba(var(--ink), var(--a3)); color: rgba(var(--ink), var(--a8)); }
   .n-pal-row > .n-keys kbd { height: var(--btn-sm); padding: 0 7px; font-size: var(--fs1); }
-  .n-pal-row.sel .n-pal-icon { background: rgba(var(--ink), var(--a10)); color: color-mix(in oklab, var(--paper) 60%, #000); }
-  .n-pal-row.sel > .n-keys kbd { background: rgba(var(--ink), var(--a5)); color: var(--text); }
+  .n-pal-row.sel :is(.n-pal-icon, .n-keys kbd) { background: rgba(var(--ink), var(--a10)); color: color-mix(in oklab, var(--paper) 60%, #000); }
   .n-pal-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
   :is(.n-pal-sub, .n-pal-switch) { color: rgba(var(--ink), var(--a7)); }
   .n-pal-row.sel :is(.n-pal-sub, .n-pal-switch) { color: rgba(var(--ink), var(--a10)); }
