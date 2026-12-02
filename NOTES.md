@@ -97,11 +97,17 @@ Arc stores per-space palettes in `~/Library/Application Support/Arc/StorableSide
 - Vivaldi names ⌃⇧= / ⌃⇧- `Ctrl+Shift+=` / `Ctrl+Shift+-` in `onKeyboardShortcut`. Its native context menus draw no
   shortcuts on macOS whatever `shortcut`/`showshortcut` say, so Arc's menu key hints can't be shown.
 
-## Backlog
+## Not possible in Vivaldi (known parity limits)
 
-- Tab drag and drop: rework the heuristics and feel from scratch. It currently reads as buggy, unpredictable and jumpy:
-  study Arc's footage frame by frame (drop slot choice, folder hover-to-enter, the gap animation, the dragged ghost)
-  and rebuild the drop-target logic and motion to match.
-- Native window buttons: Vivaldi's presets put the first button on the diagonal only — light (17, 17), medium (21, 21),
-  heavy (26, 26), 23pt pitch, Arc's 12pt size — while Arc's sits at (19.75, 23.25). Accessibility reports the button
-  position as not settable, so presets are the only control.
+- Window buttons: Vivaldi only offers presets on the diagonal (light 17, medium 21, heavy 26; 23pt pitch) and
+  Accessibility reports the buttons as not movable, so they can't sit at Arc's (19.75, 23.25). Noite keeps them native
+  (medium docked, heavy in the peek) and aligns the rest of the header around them.
+- Menu key hints: Vivaldi's native context menus on macOS draw no shortcuts, whatever `shortcut`/`showshortcut` say
+  (eleven formats and flag combinations tried), so Arc's ⇧⌘C beside Copy Link can't show. Native menus are kept by
+  choice: custom HTML menus would get the hint but lose the native look, overflow past the window and system behaviour.
+- Menu entries for Arc features Vivaldi lacks are left out: Share, Change Icon, Customize Page, Show Unread Badge,
+  Set Profile, Live Folders, Share Space, Export into Folder, Manage Spaces.
+- Command bar suggestions come from Chromium's omnibox (history, bookmarks, search suggest), so Arc's own result ranking
+  is only approximated; the action top-hit rule is copied exactly.
+- Space swipe is built from wheel events, so its momentum can feel slightly different from Arc's native gesture.
+- Pages swallow pointer events, so leaving the UI onto a page is only noticed through catch layers (peek, pane headers).
