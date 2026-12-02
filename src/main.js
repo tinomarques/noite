@@ -25,8 +25,22 @@ function stepTab(d) {
   order[i + d] && activate(order[i + d])
 }
 
-/** Hides or shows the sidebar (the page card then fills the window). */
-const toggleSidebar = () => { S.hidden = !S.hidden; ui.peek = null; save() }
+/**
+ * Hides or shows the sidebar (the page card then fills the window). Docking from the peek keeps the floating sidebar in
+ * view: the page edge moves under it at once, and the sidebar itself eases from floating to docked geometry.
+ */
+function toggleSidebar() {
+  if (S.hidden && ui.peek) {
+    const doc = document.documentElement
+    doc.classList.add('n-live')
+    doc.style.setProperty('--n-w', `${S.width}px`)
+    getComputedStyle(doc).getPropertyValue('--n-w')
+    doc.classList.remove('n-live')
+  }
+  S.hidden = !S.hidden
+  ui.peek = null
+  save()
+}
 
 let peekTimer
 /**
