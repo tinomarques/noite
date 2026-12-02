@@ -78,7 +78,7 @@ function Palette({ mode, arg }) {
         ${actions && html`<span class="n-chip">Actions</span>`}
         <input ref=${input} value=${q} placeholder=${actions ? 'Search...' : 'Search or Enter URL...'} spellcheck="false"
           onInput=${e => { setQ(e.target.value); setSel(0) }} onKeyDown=${key}/>
-        ${actions ? null : q ? html`<span class="n-pal-hint">Search Actions <kbd>Tab</kbd></span>` : html`<span class="n-pal-info" data-tip="Press Tab to search Actions">${Icon.info}</span>`}
+        ${!actions && html`<span class="n-pal-hint">Search Actions <kbd>Tab</kbd></span>`}
       </div>
       ${rows.length > 0 && html`<div class="n-pal-rows">
         ${rows.map((r, i) => html`<div class=${cls('n-pal-row', i === sel && 'sel')} onMouseMove=${() => i !== sel && setSel(i)} onClick=${() => go(r)}>

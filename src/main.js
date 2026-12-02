@@ -72,29 +72,36 @@ async function claimPrefs() {
 /** Vivaldi's core document (main.html): it owns the pref store and the window-button placement shared by every window. */
 let core
 
-/** Arc-style tooltip: after a short hover on any [data-tip], a dark pill with optional key-caps and a subtitle. */
+/**
+ * Arc-style tooltip: after a short hover on any [data-tip], a dark pill with optional key-caps, placed where the pointer
+ * rests (right of and below it, mirrored at the window's edges). Page titles and URLs use the native tooltip, as in Arc.
+ */
 function Tooltip() {
-  const [tip, setTip] = useState(null)
+  const [tip, setTip] = useState(null), ref = useRef()
   useEffect(() => {
-    let timer, cur
+    let timer, cur, x, y
     const hide = () => { clearTimeout(timer); cur = null; setTip(null) }
     Object.assign(document.getElementById('noite'), {
       onmousedown: hide,
       onmouseleave: hide,
+      onmousemove: e => { x = e.clientX; y = e.clientY },
       onmouseover: e => {
         const el = e.target.closest('[data-tip]')
         if (el === cur) return
         hide()
         cur = el
-        if (el) timer = setTimeout(() => setTip({ el, r: el.getBoundingClientRect() }), TIMING.tip)
+        if (el) timer = setTimeout(() => setTip({ el, x, y }), TIMING.tip)
       },
     })
   }, [])
+  useLayoutEffect(() => {
+    const r = ref.current?.getBoundingClientRect()
+    if (r?.right > innerWidth - 6) ref.current.style.left = `${tip.x - 13 - r.width}px`
+    if (r?.bottom > innerHeight - 6) ref.current.style.top = `${tip.y - 18}px`
+  })
   if (!tip?.el.isConnected || !tip.el.dataset.tip) return null
-  const { r, el } = tip, d = el.dataset, side = d.place === 'above' ? 'above' : el.closest('.n-sidebar') ? 'right' : 'below'
-  const style = side === 'above' ? { left: r.left + r.width / 2, top: r.top - 8 } : side === 'right' ? { left: r.right + 8, top: r.top + r.height / 2 } : { left: r.left + r.width / 2, top: r.bottom + 8 }
-  return html`<div class=${cls('n-tip', side)} style=${style}>
-    <span>${d.tip}${d.sub && html`<small>${d.sub}</small>`}</span><${Keys} keys=${d.keys}/>
+  return html`<div class="n-tip" ref=${ref} style=${{ left: tip.x + 13, top: tip.y + 18 }}>
+    <span>${tip.el.dataset.tip}</span><${Keys} keys=${tip.el.dataset.keys}/>
   </div>`
 }
 

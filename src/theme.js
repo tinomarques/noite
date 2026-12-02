@@ -39,7 +39,7 @@ function themeVars(sp) {
     '--n-bg': tints[0],
     '--n-bg-img': `${sp.grain ? `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 ${sp.grain * .35} 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>`)}")` : 'none'}, ${tints.length > 1 ? `linear-gradient(135deg, ${tints.join(', ')})` : 'none'}`,
     '--n-title': tone(s, dark ? .93 : .09),
-    '--n-ring': dark ? tone(s * .5, .4) : tone(s * .55, .81),
+    '--n-ring': dark ? 'transparent' : tone(s * .55, .81),
     '--n-accent': tone(Math.min(s, 85), Math.min(l / 100, dark ? .42 : .56)),
     '--n-tip': tone(s * .45, .09),
   }

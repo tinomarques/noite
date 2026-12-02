@@ -36,7 +36,7 @@ const extMenu = a => [
 ]
 
 /** A pinned extension's button in the URL field. */
-const ExtButton = ({ a }) => html`<button class="n-url-btn n-url-ext" data-tip=${a.name}
+const ExtButton = ({ a }) => html`<button class="n-url-btn" data-tip=${a.name}
   onClick=${e => { e.stopPropagation(); runExt(a.id, e.currentTarget.getBoundingClientRect()) }} onContextMenu=${e => menu(e, extMenu(a))}><img src=${a.badgeIcon}/></button>`
 
 /** The extensions popover under the URL field's button: a tile per extension (click runs it, or turns a disabled one on), a badge that pins it beside the URL, and a context menu for the rest. */
@@ -44,7 +44,7 @@ function ExtMenu({ rect }) {
   return html`<div class="n-exts" style=${{ left: rect.left + rect.width / 2, top: rect.bottom + 10 }}>
     <h3>Extensions</h3>
     <div class="n-ext-grid">
-      ${exts().map(a => { const pinned = S.extPins.includes(a.id); return html`<div key=${a.id} class=${cls('n-ext', !a.enabled && 'off')} data-tip=${a.name} data-sub=${!a.enabled && 'Off · Click to turn on'}
+      ${exts().map(a => { const pinned = S.extPins.includes(a.id); return html`<div key=${a.id} class=${cls('n-ext', !a.enabled && 'off')} data-tip=${a.name}
           onClick=${() => a.enabled ? runExt(a.id, rect) : chrome.management.setEnabled(a.id, true)} onContextMenu=${e => menu(e, extMenu(a))}>
         <img src=${a.enabled ? a.badgeIcon : `chrome://extension-icon/${a.id}/32/1`}/>
         <button class=${cls('n-ext-pin', pinned && 'on')} data-tip=${pinned ? 'Unpin from Address Bar' : 'Pin to Address Bar'} onClick=${e => { e.stopPropagation(); togglePin(a.id) }}>${Icon.pin}</button>
