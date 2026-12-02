@@ -156,7 +156,7 @@ function App() {
     <${PaneHeads}/>
     ${drag.split?.rect && html`<div class="n-split-drop" style=${drag.split.rect}/>`}
     ${drag.line && html`<div class="n-drop-line" style=${drag.line}/>`}
-    ${ui.archive ? html`<${ArchiveView}/>` : (!t || (ts !== S.space && ts !== null)) && html`<div class="n-empty"/>`}
+    ${(!t || (ts !== S.space && ts !== null)) && html`<div class="n-empty"/>`}
     <div class=${cls('n-scrim', (ui.palette || dsp || ui.exts || ui.popup) && 'catch', prompt && 'wash')} onMouseDown=${e => { setUi({ palette: null, dialog: null, exts: null, popup: null }); S.hidden && e.clientX > document.querySelector('.n-sidebar').getBoundingClientRect().right && peek(false) }}/>
     ${ui.palette && html`<${Palette} key=${ui.palette.mode} ...${ui.palette}/>`}
     ${dsp && (prompt ? html`<${Prompt} key=${d.kind} kind=${d.kind} sp=${dsp}/>` : html`<${ThemeEditor} sp=${dsp}/>`)}

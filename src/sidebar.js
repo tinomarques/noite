@@ -477,10 +477,23 @@ function SplitRow({ ids }) {
   </div>`
 }
 
-/** The bottom bar: archive, space icons and new space. */
+const ago = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+/** Arc's library button: hovering it shows your recent downloads above the bottom bar (one click opens a file; the button opens all downloads). */
+function Library() {
+  const [list, setList] = useState(null), timer = useRef()
+  const show = () => { clearTimeout(timer.current); chrome.downloads.search({ orderBy: ['-startTime'], limit: 6, state: 'complete' }).then(ds => Promise.all(ds.map(d => chrome.downloads.getFileIcon(d.id, { size: 32 }).then(icon => ({ ...d, icon }), () => d)))).then(setList) }
+  const when = t => { const m = (Date.now() - new Date(t)) / 6e4; return m < 60 ? ago.format(-Math.round(m), 'minute') : m < 1440 ? ago.format(-Math.round(m / 60), 'hour') : ago.format(-Math.round(m / 1440), 'day') }
+  return html`<div onMouseEnter=${show} onMouseLeave=${() => timer.current = setTimeout(() => setList(null), 150)}>
+    ${list?.length > 0 && html`<div class="n-recent">${list.map(d => html`<button key=${d.id} class="n-recent-row" onClick=${() => chrome.downloads.open(d.id)}>
+      <img src=${d.icon}/><span><b>${d.filename.split('/').pop()}</b><small>${when(d.endTime)}</small></span></button>`)}</div>`}
+    <button class=${cls('n-btn', list && 'on')} onClick=${() => newTab('chrome://downloads')}>${Icon.libraryFill}</button>
+  </div>`
+}
+
+/** The bottom bar: library, space icons and the new-item menu. */
 function Footer() {
   return html`<div class="n-foot">
-    <button class=${cls('n-btn', ui.archive && 'on')} data-tip="Archived Tabs" onClick=${() => setUi({ archive: !ui.archive })}>${Icon.libraryFill}</button>
+    <${Library}/>
     <div class="n-spaces">
       ${S.spaces.map((s, i) => html`<button key=${s.id} class=${cls('n-space', s.id === S.space && 'active', drag.space === s.id && 'on')} data-tip=${s.name} data-keys=${i < 9 ? `⌃ ${i + 1}` : null}
           onClick=${() => setSpace(s.id)} onContextMenu=${e => menu(e, [

@@ -1,7 +1,7 @@
 /* Vivaldi's own chrome is replaced by ours. */
 #browser #header, #browser .mainbar, #browser #panels-container, #browser #footer, #browser .bookmark-bar, #browser #tabs-tabbar-container { display: none !important; }
 #browser, #browser #main, #browser .inner, #browser #webview-container, #browser #webpage-stack { background: transparent !important; }
-/* The page's left edge (--n-w) is animated once, on :root: the page card, sidebar, empty/archive cards and overlays all derive from it, so they move as one. */
+/* The page's left edge (--n-w) is animated once, on :root: the page card, sidebar, empty card and overlays all derive from it, so they move as one. */
 @property --n-w { syntax: '<length>'; inherits: true; initial-value: 274px; }
 :root { transition: --n-w var(--dur-out) var(--ease-out); }
 #app { background: var(--n-bg-img), var(--n-bg); transition: background-color var(--dur-flow) var(--ease-flow); }
@@ -56,12 +56,12 @@
 #noite {
   * { box-sizing: border-box; }
   /* Surfaces */
-  :is(.n-palette, .n-prompt, .n-theme, .n-exts, .n-empty, .n-archive) { --text: #1d1d1f; --paper: #fff; background: var(--paper); color: var(--text); }
-  :is(.n-empty, .n-archive) { --paper: #f6f6f5; }
+  :is(.n-palette, .n-prompt, .n-theme, .n-exts, .n-empty) { --text: #1d1d1f; --paper: #fff; background: var(--paper); color: var(--text); }
+  .n-empty { --paper: #f6f6f5; }
   /* Floating panels follow the system appearance (as Arc's native popovers do), not the space's. */
   :is(.n-palette, .n-prompt, .n-theme, .n-exts) { --ink: 0, 0, 0; --paper: #fbfbfb; }
   .n-sys-dark & :is(.n-palette, .n-prompt, .n-theme, .n-exts) { --ink: 255, 255, 255; --text: #f2f2f2; --paper: #161616; }
-  .n-dark & :is(.n-empty, .n-archive) { --text: #f2f2f2; --paper: #1c1c1e; }
+  .n-dark & .n-empty { --text: #f2f2f2; --paper: #1c1c1e; }
   :is(.n-pal-row.sel, .n-chip, .n-pbtn.primary) { --paper: var(--n-accent); }
   :is(.n-tip, .n-toast) { --paper: var(--n-tip); }
   :is(.n-pal-row.sel, .n-chip, .n-pbtn.primary, .n-tip, .n-toast) { --ink: 255, 255, 255; --text: #fff; background: var(--paper); color: var(--text); }
@@ -188,7 +188,14 @@
   .n-pane { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: var(--sp-inset); padding: 0 2px 0 6px; border-radius: calc(var(--r4) - 4px); background: rgba(var(--ink), var(--a1)); }
   .n-split.active .n-pane.focused { background: rgba(var(--ink), var(--a2)); }
 
-  .n-foot { flex: none; height: 52px; display: flex; align-items: center; padding: 0 var(--sp-inset); }
+  .n-foot { position: relative; flex: none; height: 52px; display: flex; align-items: center; padding: 0 var(--sp-inset); }
+  /* The library button's recent downloads, stacked over the sidebar just above the bottom bar. */
+  .n-recent { position: absolute; left: var(--sp-inset); right: var(--sp-inset); bottom: 100%; padding: 4px; border-radius: var(--r3); background: color-mix(in srgb, var(--n-bg) 90%, rgb(var(--ink)) 4%); backdrop-filter: blur(30px) saturate(1.6); box-shadow: inset 0 0 0 1px rgba(var(--ink), var(--a4)), var(--sh-panel); animation: n-fade var(--dur-in); }
+  .n-recent-row { width: 100%; height: 56px; padding: 0 var(--sp-inset); display: flex; align-items: center; gap: 10px; border-radius: var(--r2); text-align: left; &:hover { background: rgba(var(--ink), var(--a-hover)); } }
+  .n-recent-row img { flex: none; width: 32px; height: 32px; }
+  .n-recent-row span { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .n-recent-row b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs4); font-weight: 500; }
+  .n-recent-row small { font-size: var(--fs2); color: rgba(var(--ink), var(--a7)); }
   .n-foot .n-btn { margin: 0; width: 32px; height: 32px; }
   .n-spaces { flex: 1; display: flex; justify-content: center; }
   .n-space { width: 34px; height: 32px; }
@@ -203,8 +210,8 @@
   .n-edge { inset: 0 auto 0 0; width: var(--sp-card); }
   .n-catch { inset: 0 0 0 calc(var(--sp-float) + var(--n-sw)); }
 
-  /* Page-area surfaces: the blank card of an empty space, and the archive. */
-  :is(.n-empty, .n-archive) { position: fixed; z-index: 5; inset: var(--sp-card) var(--sp-card) var(--sp-card) var(--n-w); border-radius: var(--r2); box-shadow: var(--sh-tile); }
+  /* The blank page-area card of an empty space. */
+  .n-empty { position: fixed; z-index: 5; inset: var(--sp-card) var(--sp-card) var(--sp-card) var(--n-w); border-radius: var(--r2); box-shadow: var(--sh-tile); }
 
   /* Modals: one scrim catches outside clicks and, for prompts, washes the window in the space colour (fading in and out); panels appear and vanish at once. */
   .n-scrim { position: fixed; z-index: 100; inset: 0; -webkit-app-region: no-drag; background: color-mix(in srgb, var(--n-bg) 55%, transparent); opacity: 0; pointer-events: none; transition: opacity var(--dur-out); }
@@ -319,33 +326,5 @@
   .n-dial::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: repeating-conic-gradient(rgba(var(--ink), var(--a6)) 0 3deg, transparent 3deg 15deg); -webkit-mask: radial-gradient(circle, transparent 30px, #000 31px 35px); }
   .n-knob { position: absolute; inset: 0; }
   .n-knob::after { content: ''; position: absolute; top: -2px; left: 50%; width: 9px; height: 18px; margin-left: -4.5px; border-radius: var(--r1); }
-
-  /* Archive */
-  .n-archive { z-index: 6; overflow-y: auto; }
-  .n-arch-head { position: sticky; top: 0; z-index: 1; height: 64px; padding: 0 24px; display: flex; align-items: center; gap: var(--sp-card); background: inherit; }
-  .n-arch-title { font-size: var(--fs5); font-weight: 700; }
-  :is(.n-arch-space, .n-arch-gear) { background: rgba(var(--ink), var(--a2)); }
-  .n-arch-space { border-radius: var(--r3); }
-  .n-arch-gear:hover { background: rgba(var(--ink), var(--a3)); }
-  .n-arch-space { gap: var(--sp-inset); padding: 6px var(--sp-card); font-size: var(--fs5); font-weight: 700; }
-  .n-caret { font-size: 9px; opacity: .6; }
-  .n-seg { margin-left: auto; display: flex; gap: 2px; }
-  .n-seg button { padding: 7px var(--sp-inset); border-radius: var(--r3); font-size: var(--fs2); font-weight: 600; color: rgba(var(--ink), var(--a7)); }
-  .n-seg button.on { background: var(--paper); color: var(--text); box-shadow: var(--sh-card); }
-  .n-dark & .n-seg button.on { background: rgba(var(--ink), var(--a5)); }
-  .n-arch-head .n-arch-gear { width: 34px; height: 34px; border-radius: var(--pill); }
-  .n-arch-body { padding: 4px 24px 28px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 24px; }
-  :is(.n-arch-day, .n-arch-empty) { grid-column: 1 / -1; color: rgba(var(--ink), var(--a7)); }
-  .n-arch-day { display: flex; align-items: center; gap: 14px; color: var(--text); }
-  .n-arch-restore { color: rgba(var(--ink), var(--a7)); &:hover { color: var(--text); } }
-  .n-arch-day { font-size: var(--fs2); font-weight: 600; margin-top: var(--sp-inset); }
-  .n-arch-empty { padding: 60px 0; text-align: center; font-size: var(--fs3); }
-  .n-card { cursor: default; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 480px; }
-  .n-thumb { aspect-ratio: 250 / 330; border-radius: var(--r3); overflow: hidden; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: var(--sh-tile); transition: box-shadow var(--dur-in), translate var(--dur-in) var(--ease-out); }
-  .n-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: left top; }
-  .n-thumb .n-favicon { scale: 2; }
-  .n-card:hover .n-thumb { translate: 0 -2px; box-shadow: var(--sh-hair), 0 8px 20px rgba(0, 0, 0, .12); }
-  .n-cap { display: flex; align-items: flex-start; gap: var(--sp-inset); margin-top: 9px; line-height: var(--icon); font-size: var(--fs2); font-weight: 600; }
-  .n-cap span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 }
 @keyframes n-fade { from { opacity: 0; } }

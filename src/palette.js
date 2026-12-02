@@ -42,7 +42,7 @@ const commands = () => {
     ['Select Previous Space', () => stepSpace(-1), '⌥ ⌘ ←', Icon.back],
     ...S.spaces.map((s, i) => [`Focus On ${s.name}`, () => setSpace(s.id), i < 9 ? `⌃ ${i + 1}` : null, s.icon || Icon.globe]),
     ['Reset Space', () => resetSpace(S.pinned[S.space]), null, Icon.restore],
-    ['View Archive', () => setUi({ archive: true }), null, Icon.library],
+    ...[[12, '12 Hours'], [24, '24 Hours'], [168, '7 Days'], [720, '30 Days']].map(([h, l]) => [`Archive Tabs After ${l}`, () => { S.archiveAfter = h * HOUR; save() }, null, Icon.library]),
     isDark(sp) ? ['Switch to Light Mode', () => { sp.mode = 'light'; save() }, null, Icon.sun] : ['Switch to Dark Mode', () => { sp.mode = 'dark'; save() }, null, Icon.moon],
     ['New Window', () => chrome.windows.create({}), '⌘ N', Icon.plus],
     ['New Incognito Window', () => chrome.windows.create({ incognito: true }), '⇧ ⌘ N', Icon.plus],
