@@ -19,6 +19,7 @@ const Icon = {
   muted: html`<svg width="14" height="12" viewBox="0 0 14 12" ...${stroke} stroke-width="1.25"><path d="M1 4.25h2.5L7 1v10L3.5 7.75H1zM9.5 4l3.5 4M13 4l-3.5 4"/></svg>`,
   zoom: html`<svg width="7" height="7" viewBox="0 0 7 7" fill="currentColor"><path d="M1 1h3.6L1 4.6zM6 6H2.4L6 2.4z"/></svg>`,
   link: html`<svg width="15" height="15" viewBox="0 0 15 15" ...${stroke} stroke-width="1.4"><path d="M6.2 8.8a3 3 0 0 0 4.3 0l2.4-2.4a3 3 0 0 0-4.3-4.3l-.9.9M8.8 6.2a3 3 0 0 0-4.3 0L2.1 8.6a3 3 0 0 0 4.3 4.3l.9-.9"/></svg>`,
+  puzzle: html`<svg width="15" height="15" viewBox="0 0 15 15" ...${stroke} stroke-width="1.3"><path d="M2.25 4.25h2.4a1.65 1.65 0 1 1 3.2 0h2.4a1 1 0 0 1 1 1v2.4a1.65 1.65 0 1 1 0 3.2v2.4a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z"/></svg>`,
   sliders: html`<svg width="15" height="14" viewBox="0 0 15 14" ...${stroke} stroke-width="1.3"><rect x=".65" y=".65" width="13.7" height="12.7" rx="3"/><path d="M4 4.75h7M4 9.25h7"/><circle cx="9" cy="4.75" r="1.4" fill="currentColor"/><circle cx="6" cy="9.25" r="1.4" fill="currentColor"/></svg>`,
   more: html`<svg width="13" height="3" viewBox="0 0 13 3" fill="currentColor"><circle cx="1.5" cy="1.5" r="1.3"/><circle cx="6.5" cy="1.5" r="1.3"/><circle cx="11.5" cy="1.5" r="1.3"/></svg>`,
   info: html`<svg width="17" height="17" viewBox="0 0 17 17" ...${stroke} stroke-width="1.3"><circle cx="8.5" cy="8.5" r="7.6"/><path d="M8.5 7.6v4.4"/><circle cx="8.5" cy="5.1" r=".5" fill="currentColor"/></svg>`,

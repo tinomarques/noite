@@ -52,7 +52,7 @@ let peekTimer
 function peek(open, now) {
   clearTimeout(peekTimer)
   if (open) return ui.peek || setUi({ peek: true })
-  peekTimer = setTimeout(() => ui.menu || drag.key != null || setUi({ peek: false }), now ? 0 : TIMING.grace)
+  peekTimer = setTimeout(() => ui.menu || ui.exts || ui.popup || drag.key != null || setUi({ peek: false }), now ? 0 : TIMING.grace)
 }
 
 /**
@@ -98,6 +98,12 @@ function Tooltip() {
   </div>`
 }
 
+/** Closes whatever the scrim covers for; a peeking sidebar then hides too unless the click landed on it. */
+const dismiss = e => {
+  setUi({ palette: null, dialog: null, exts: null, popup: null })
+  S.hidden && e.clientX > document.querySelector('.n-sidebar').getBoundingClientRect().right && peek(false)
+}
+
 /** The mod's root: theme variables, sidebar (docked or peeking), page overlays and dialogs. */
 function App() {
   useStore()
@@ -118,9 +124,11 @@ function App() {
     ${ui.peek && html`<div class="n-catch" onMouseEnter=${() => peek(false)} onMouseDown=${() => peek(false, true)} onWheel=${() => peek(false, true)}/>`}
     <${Sidebar}/>
     ${ui.archive ? html`<${ArchiveView}/>` : (!t || (ts !== S.space && ts !== null)) && html`<div class="n-empty"/>`}
-    <div class=${cls('n-scrim', (ui.palette || dsp) && 'catch', (ui.palette || prompt) && 'wash')} onMouseDown=${() => setUi({ palette: null, dialog: null })}/>
+    <div class=${cls('n-scrim', (ui.palette || dsp || ui.exts || ui.popup) && 'catch', (ui.palette || prompt) && 'wash')} onMouseDown=${dismiss}/>
     ${ui.palette && html`<${Palette} key=${ui.palette.mode} ...${ui.palette}/>`}
     ${dsp && (prompt ? html`<${Prompt} key=${d.kind} kind=${d.kind} sp=${dsp}/>` : html`<${ThemeEditor} sp=${dsp}/>`)}
+    ${ui.exts && html`<${ExtMenu} rect=${ui.exts}/>`}
+    ${ui.popup && html`<${ExtPopup} key=${ui.popup.url} ...${ui.popup}/>`}
     ${ui.toast && html`<div class="n-toast">${ui.toast}</div>`}
     <${Tooltip}/>`
 }
@@ -152,6 +160,7 @@ async function main() {
   getComputedStyle(doc).getPropertyValue('--n-w')
   doc.classList.remove('n-live')
   watchTabs()
+  watchExts()
   refresh()
   claimPrefs()
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'noite' }))

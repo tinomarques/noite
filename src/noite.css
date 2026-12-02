@@ -54,9 +54,9 @@
 #noite {
   * { box-sizing: border-box; }
   /* Surfaces */
-  :is(.n-palette, .n-prompt, .n-theme, .n-empty, .n-archive) { --text: #1d1d1f; --paper: #fff; background: var(--paper); color: var(--text); }
+  :is(.n-palette, .n-prompt, .n-theme, .n-exts, .n-empty, .n-archive) { --text: #1d1d1f; --paper: #fff; background: var(--paper); color: var(--text); }
   :is(.n-empty, .n-archive) { --paper: #f6f6f5; }
-  .n-dark & :is(.n-palette, .n-prompt, .n-theme) { --text: #f2f2f2; --paper: #242426; }
+  .n-dark & :is(.n-palette, .n-prompt, .n-theme, .n-exts) { --text: #f2f2f2; --paper: #242426; }
   .n-dark & :is(.n-empty, .n-archive) { --text: #f2f2f2; --paper: #1c1c1e; }
   :is(.n-pal-row.sel, .n-chip, .n-pbtn.primary) { --paper: var(--n-accent); }
   :is(.n-tip, .n-toast) { --paper: var(--n-tip); }
@@ -112,6 +112,8 @@
   .n-url-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .n-url-btn { opacity: 0; transition: opacity var(--dur-out); }
   .n-url:hover .n-url-btn { opacity: 1; transition-duration: var(--dur-in); }
+  .n-url-btn.on, .n-url-ext { opacity: 1; }
+  .n-url-btn img { width: var(--icon); height: var(--icon); }
   .n-url.empty { gap: var(--sp-inset); color: rgba(var(--ink), var(--a7)); }
 
   .n-favs { flex: none; display: grid; gap: var(--sp-inset); margin: var(--sp-inset) var(--sp-inset) 0; }
@@ -189,7 +191,7 @@
   .n-scrim { position: fixed; z-index: 100; inset: 0; -webkit-app-region: no-drag; background: color-mix(in srgb, var(--n-bg) 55%, transparent); opacity: 0; pointer-events: none; transition: opacity var(--dur-out); }
   .n-scrim.catch { pointer-events: auto; }
   .n-scrim.wash { opacity: 1; transition-duration: var(--dur-in); }
-  :is(.n-palette, .n-prompt, .n-theme) { position: fixed; z-index: 100; border-radius: 13px; corner-shape: var(--sq); box-shadow: var(--sh-panel); }
+  :is(.n-palette, .n-prompt, .n-theme, .n-exts) { position: fixed; z-index: 100; border-radius: 13px; corner-shape: var(--sq); box-shadow: var(--sh-panel); }
 
   .n-palette { left: 50%; top: 32%; width: min(768px, 90vw); translate: -50% 0; background: color-mix(in srgb, var(--n-accent) 4%, var(--paper)); overflow: hidden; }
   .n-pal-input { display: flex; align-items: center; height: 68px; padding: 0 20px 0 24px; gap: 12px; }
@@ -233,6 +235,20 @@
   .n-toast { z-index: 150; top: 22px; left: calc((100vw + var(--n-w) - var(--sp-card)) / 2); translate: -50% 0; padding: var(--sp-inset) 14px; animation: n-fade var(--dur-in); }
 
   /* Theme editor */
+  /* Extensions popover (Arc's site-controls popover, given over to extensions): pointing up at its button, a grid of tiles with pin badges. */
+  .n-exts { translate: -50% 0; width: 234px; padding: 0 9px 9px; color: rgba(var(--ink), var(--a8));
+    &::before { content: ''; position: absolute; left: 50%; top: -5px; width: 12px; height: 12px; translate: -50% 0; rotate: 45deg; border-radius: 2px; background: var(--paper); }
+    h3 { all: unset; display: block; padding: 11px 2px 8px; font-size: var(--fs3); font-weight: 600; } }
+  .n-ext-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-inset); }
+  .n-ext { position: relative; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: var(--r3); corner-shape: var(--sq); background: rgba(var(--ink), var(--a2));
+    &:hover { background: rgba(var(--ink), var(--a3)); }
+    img { width: var(--icon); height: var(--icon); }
+    &.off img { filter: grayscale(1); opacity: .4; } }
+  .n-ext-pin { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border-radius: var(--pill); background: var(--text); color: var(--paper); opacity: 0;
+    svg { width: 8px; height: 9px; } }
+  .n-ext:hover .n-ext-pin { opacity: .45; }
+  .n-ext .n-ext-pin:is(:hover, .on) { opacity: 1; }
+  .n-ext-popup { position: fixed; z-index: 100; overflow: hidden; border-radius: var(--r4); box-shadow: var(--sh-panel); webview { display: block; width: 100%; height: 100%; } }
   .n-theme { top: var(--sp-card); left: calc(var(--n-w) + 4px); width: 366px; padding: var(--sp-card); color: rgba(var(--ink), var(--a8)); }
   .n-pad { position: relative; height: 350px; border-radius: var(--r4); overflow: hidden;
     background: radial-gradient(rgba(var(--ink), var(--a4)) .75px, transparent 1.15px) 0 0 / 7px 7px, radial-gradient(closest-side, rgba(255, 255, 255, .92), rgba(255, 255, 255, .25)),

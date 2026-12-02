@@ -2,7 +2,7 @@ const HOUR = 36e5
 const uid = () => crypto.randomUUID()
 const SPACE_COLORS = ['#fc832f', '#7b8cde', '#3fb27f', '#e45f86', '#b48ae0', '#e0b13a', '#4aa8d8', '#8a8f98']
 
-/** Persisted state: spaces, the global favourites, each space's pinned tree, the item records and settings. */
+/** Persisted state: spaces, the global favourites, each space's pinned tree, the item records, pinned extensions and settings. */
 let S
 /** Archived tabs, newest first (persisted separately so ordinary saves stay small; thumbnails live under `thumb.<id>`). */
 let archived = []
@@ -10,8 +10,8 @@ let archived = []
 let tabs = []
 /** Live tabs keyed by tab id and by the saved item they show (item ids are strings, tab ids numbers). */
 let byKey = new Map()
-/** Transient UI state: open palette/dialog (spaces by id), archive view, toast, inline rename target, and the hidden sidebar's peek (null: riding the page edge, false: floating, parked off-screen, true: floating in view). */
-const ui = { palette: null, dialog: null, archive: false, toast: null, peek: null, renaming: null }
+/** Transient UI state: open palette/dialog (spaces by id), extensions popover (its anchor rect) and extension popup, archive view, toast, inline rename target, and the hidden sidebar's peek (null: riding the page edge, false: floating, parked off-screen, true: floating in view). */
+const ui = { palette: null, dialog: null, exts: null, popup: null, archive: false, toast: null, peek: null, renaming: null }
 const subs = new Set(), cleanups = [], darkQuery = matchMedia('(prefers-color-scheme: dark)')
 /** Tabs being closed by us: id → { t, auto, thumb }, so rows vanish at once and the archive entry keeps its details. */
 const closing = new Map()
@@ -68,9 +68,9 @@ async function load() {
   const got = await chrome.storage.local.get(['noite', 'noite-archive'])
   archived = got['noite-archive']?.list ?? []
   S = got.noite
-  if (S) return
+  if (S) return void (S.extPins ??= [])
   const id = uid()
-  S = { spaces: [newSpace(id, 'Personal', 0)], space: id, favorites: [], pinned: { [id]: [] }, items: {}, archiveAfter: 24 * HOUR, width: 274, hidden: false }
+  S = { spaces: [newSpace(id, 'Personal', 0)], space: id, favorites: [], pinned: { [id]: [] }, items: {}, extPins: [], archiveAfter: 24 * HOUR, width: 274, hidden: false }
   persist()
 }
 

@@ -40,3 +40,9 @@ Arc stores per-space palettes in `~/Library/Application Support/Arc/StorableSide
 - `#browser.isblurred` marks an unfocused window. Tile headers are `.mosaic-tile`; tiles sit in a `.tiled` grid.
 - `vivExtData` merges top-level keys on `tabs.update`, is accepted by `tabs.create`, and its changes fire `onUpdated` with
   `changeInfo.vivExtData`. `vivaldi.thumbnails.captureTab(id, {...})` resolves to a JPEG data URL.
+- Extensions: `vivaldi.extensionActionUtils.getToolbarExtensions(cb)` lists every extension's action state (`id`, `tabId`
+  -1 for defaults or a tab's override, `name`, `enabled`, `badgeIcon` data URL — blank while disabled, so use
+  `chrome://extension-icon/<id>/32/1` — `badgeText`, `optionspage`); `onUpdated` streams per-tab changes.
+  `executeExtensionAction(id, windowId, cb)` runs it on the active tab and returns `{popupUrl}`; the caller hosts the
+  popup in a `<webview>` with `windowId`, `autosize=on`, min/max sizes, `partition=persist:<id>` and
+  `vivaldi_view_type=extension_popup`. Pages that fill any size never fire `sizechanged` (Vivaldi falls back to 400×400 on `loadstop`).
