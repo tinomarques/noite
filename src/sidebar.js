@@ -252,10 +252,11 @@ function Sidebar() {
 
 /**
  * Drags the sidebar's right edge, docked or peeking: it follows live (with the page edge when docked; the peek floats over
- * the page), then the shared width persists. Pointer capture keeps the peek open while dragging past its edge.
+ * the page), then the shared width persists. Pointer capture keeps the peek open while dragging past its edge. The peek's
+ * handle straddles its edge above the page (the floating card clips its own overflow), and reaching it keeps the peek open.
  */
 const resize = e => {
-  const x0 = e.currentTarget.parentElement.getBoundingClientRect().left, root = document.documentElement.style
+  const x0 = document.querySelector('.n-sidebar').getBoundingClientRect().left, root = document.documentElement.style
   track(e, m => { S.width = clamp(m.clientX - x0, 200, 480); root.setProperty('--n-sw', `${S.width}px`); S.hidden || root.setProperty('--n-w', `${S.width}px`) }, save)
 }
 
@@ -469,7 +470,7 @@ function SplitRow({ ids }) {
 /** The bottom bar: archive, space icons and new space. */
 function Footer() {
   return html`<div class="n-foot">
-    <button class=${cls('n-btn', ui.archive && 'on')} data-tip="Archived Tabs" onClick=${() => setUi({ archive: !ui.archive })}>${Icon.library}</button>
+    <button class=${cls('n-btn', ui.archive && 'on')} data-tip="Archived Tabs" onClick=${() => setUi({ archive: !ui.archive })}>${Icon.libraryFill}</button>
     <div class="n-spaces">
       ${S.spaces.map((s, i) => html`<button key=${s.id} class=${cls('n-space', s.id === S.space && 'active', drag.space === s.id && 'on')} data-tip=${s.name} data-keys=${i < 9 ? `⌃ ${i + 1}` : null}
           onClick=${() => setSpace(s.id)} onContextMenu=${e => menu(e, [
@@ -478,6 +479,6 @@ function Footer() {
         ${s.icon ? html`<span class="n-emoji">${s.icon}</span>` : html`<i class="n-dot"/>`}
       </button>`)}
     </div>
-    <button class="n-btn" onClick=${e => menu(e, [['New Space', addSpace], ['New Folder', addFolder], '-', ['New Split', () => openPalette('split', activeTab()), null, !!activeTab(), 'ctrl+shift+='], ['New Tab', () => openPalette('new'), null, true, 'meta+t']], e.currentTarget)}>${Icon.plus}</button>
+    <button class="n-btn" onClick=${e => menu(e, [['New Space', addSpace], ['New Folder', addFolder], '-', ['New Split', () => openPalette('split', activeTab()), null, !!activeTab(), 'ctrl+shift+='], ['New Tab', () => openPalette('new'), null, true, 'meta+t']], e.currentTarget)}>${Icon.plusLarge}</button>
   </div>`
 }

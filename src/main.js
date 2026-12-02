@@ -6,7 +6,9 @@ const KEYS = {
   'meta+d': () => { const t = activeTab(); t && (t.meta.item ? unpin(t.meta.item) : pin(t)) },
   'shift+meta+c': () => activeTab() && copy(activeTab().url),
   'shift+meta+k': () => clearToday(S.space),
+  // Vivaldi names the = key '+' (its own ⌘= zoom is stored as 'meta++'); both spellings until a real key press settles it.
   'ctrl+shift+=': () => activeTab() && openPalette('split', activeTab()),
+  'ctrl+shift++': () => activeTab() && openPalette('split', activeTab()),
   'ctrl+shift+-': () => activeTab()?.ext.tiling && unsplit(activeTab()),
   'alt+meta+left': () => stepSpace(-1),
   'alt+meta+right': () => stepSpace(1),
@@ -60,15 +62,16 @@ function buttons(moving) {
 let peekTimer
 /**
  * Arc's hidden-sidebar peek: touching the window's left edge slides the sidebar in over the page at once; moving off it
- * slides it away after a short grace period (re-entering cancels), or at once when the pointer is well past its edge, as
- * in Arc. It stays while the pointer is on it, one of its menus is open or a row is being dragged. Pages swallow pointer
- * events, so a transparent layer over the page notices the pointer leaving (clicks still close it at once). Leaving onto
- * the native window buttons, which sit outside the page, keeps it open.
+ * slides it away after a grace period (`ms`; re-entering cancels) that, as in Arc, depends on where the pointer went: long
+ * while it stays near the edge (so the resize handle is easy to reach), short beyond, at once when it is well past. It
+ * stays while the pointer is on it, one of its menus is open or a row is being dragged. Pages swallow pointer events, so a
+ * transparent layer over the page notices the pointer leaving (clicks close it at once). Leaving onto the native window
+ * buttons, which sit outside the page, keeps it open.
  */
-function peek(open, now) {
+function peek(open, ms = TIMING.grace) {
   clearTimeout(peekTimer)
   if (open) return ui.peek || setUi({ peek: true })
-  peekTimer = setTimeout(() => ui.menu || ui.exts || ui.popup || drag.key != null || setUi({ peek: false }), now ? 0 : TIMING.grace)
+  peekTimer = setTimeout(() => ui.menu || ui.exts || ui.popup || drag.key != null || setUi({ peek: false }), ms)
 }
 
 /**
@@ -147,8 +150,9 @@ function App() {
   const t = activeTab(), ts = t && tabSpace(t), d = ui.dialog, dsp = d && S.spaces.find(s => s.id === d.id), prompt = dsp && d.kind !== 'theme'
   return html`
     ${S.hidden && html`<div class="n-edge" onMouseEnter=${() => peek(true)} onDragEnter=${() => peek(true)}/>`}
-    ${ui.peek && html`<div class="n-catch" onMouseEnter=${() => peek(false)} onMouseMove=${e => e.offsetX > 64 && peek(false, true)} onMouseDown=${() => peek(false, true)} onWheel=${() => peek(false, true)}/>`}
+    ${ui.peek && html`<div class="n-catch" onMouseEnter=${e => peek(false, e.offsetX > 24 ? TIMING.grace : TIMING.edgeGrace)} onMouseMove=${e => e.offsetX > 64 && peek(false, 0)} onMouseDown=${() => peek(false, 0)} onWheel=${() => peek(false, 0)}/>`}
     <${Sidebar}/>
+    ${ui.peek && html`<div class="n-resize n-resize-peek" onMouseEnter=${() => peek(true)} onPointerDown=${resize}/>`}
     <${PaneHeads}/>
     ${ui.archive ? html`<${ArchiveView}/>` : (!t || (ts !== S.space && ts !== null)) && html`<div class="n-empty"/>`}
     <div class=${cls('n-scrim', (ui.palette || dsp || ui.exts || ui.popup) && 'catch', prompt && 'wash')} onMouseDown=${e => { setUi({ palette: null, dialog: null, exts: null, popup: null }); S.hidden && e.clientX > document.querySelector('.n-sidebar').getBoundingClientRect().right && peek(false) }}/>

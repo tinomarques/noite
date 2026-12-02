@@ -87,7 +87,8 @@
   /* One drag-exempt region per section (not per row): macOS rebuilds the window's drag shape from every region after layout. */
   .n-sidebar :is(.n-head button, .n-url, .n-favs, .n-pages, .n-foot button) { -webkit-app-region: no-drag; }
   .n-resize { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize; -webkit-app-region: no-drag; }
-  .n-sidebar.float .n-resize { right: 0; }
+  .n-sidebar.float .n-resize { display: none; }
+  .n-resize-peek { position: fixed; z-index: 13; top: var(--sp-float); bottom: var(--sp-float); left: calc(var(--sp-float) + var(--n-sw) - 5px); right: auto; width: 10px; }
   /*
    * Header geometry is built around the native window buttons (Vivaldi only offers presets on the diagonal): the medium
    * preset puts the first button at (21, 21), 15pt in from the top and left, and the heavy preset lands on the same slot
@@ -187,11 +188,11 @@
 
   .n-foot { flex: none; height: 52px; display: flex; align-items: center; padding: 0 var(--sp-inset); }
   .n-foot .n-btn { margin: 0; width: 32px; height: 32px; }
-  .n-foot .n-btn svg[width="11.5"] { width: 14px; height: 14px; }
   .n-spaces { flex: 1; display: flex; justify-content: center; }
   .n-space { width: 34px; height: 32px; }
-  .n-emoji { font-size: var(--icon); filter: grayscale(1); opacity: .5; transition: filter var(--dur-in), opacity var(--dur-in); }
-  .n-space.active .n-emoji { filter: none; opacity: 1; }
+  /* Space icons are always greyscale, as in Arc; the active one at full strength. */
+  .n-emoji { font-size: var(--fs4); filter: grayscale(1); opacity: .85; transition: opacity var(--dur-in); }
+  .n-space.active .n-emoji { opacity: 1; }
   .n-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(var(--ink), var(--a5)); }
   .n-space.active .n-dot { background: rgba(var(--ink), var(--a9)); }
 

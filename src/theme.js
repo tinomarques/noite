@@ -1,5 +1,5 @@
-/** JS-only timings in ms (CSS motion tokens live in noite.css): hover-out grace of the peeking sidebar, tooltip delays (buttons; rows, which Arc shows only after a longer rest), wheel silence that ends a swipe, toast lifetime. */
-const TIMING = { grace: 120, tip: 650, rowTip: 1500, swipeIdle: 90, toast: 1800 }
+/** JS-only timings in ms (CSS motion tokens live in noite.css): hover-out grace of the peeking sidebar (and Arc's longer one while the pointer stays near its edge), tooltip delays (buttons; rows, which Arc shows only after a longer rest), wheel silence that ends a swipe, toast lifetime. */
+const TIMING = { grace: 120, edgeGrace: 340, tip: 650, rowTip: 1500, swipeIdle: 90, toast: 1800 }
 
 /** Parses '#rrggbb' into [r, g, b]. */
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))

@@ -15,10 +15,13 @@ const Icon = {
   forward: lucide(20.5, '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>'),
   reload: lucide(18.5, '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>'),
   restore: lucide(14.5, '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/>'),
+  plusLarge: lucide(21, '<path d="M5 12h14"/><path d="M12 5v14"/>'),
   plus: lucide(17, '<path d="M5 12h14"/><path d="M12 5v14"/>'),
   chevron: lucide(18, '<path d="m9 18 6-6-6-6"/>'),
   close: lucide(15, '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
   minus: lucide(14.5, '<path d="M5 12h14"/>'),
+  // Arc's library glyph (a lidded box with sparkles), filled, at its measured 13.5×16.5pt; drawn here as Lucide has none.
+  libraryFill: html`<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="8.5" width="16" height="4" rx="1.2"/><rect x="5" y="13.3" width="14" height="8.2" rx="2"/><circle cx="9" cy="5.1" r="1.1"/><circle cx="13.4" cy="3.8" r="1.3"/><circle cx="16.3" cy="6.2" r=".9"/></svg>`,
   library: lucide(19, '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>'),
   search: lucide(18, '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>'),
   globe: lucide(17.5, '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>'),
