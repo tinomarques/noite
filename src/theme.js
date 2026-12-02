@@ -1,12 +1,5 @@
-/**
- * Motion core rules, shared by CSS (emitted as --dur-* / --ease-* on :root) and JS animations/timers: durations in ms.
- * fast: hover/press fades · pop: panels and small state changes · slide: exits · settle: entrances and snaps
- * grace: hover-out delay before the peeking sidebar leaves · tip: tooltip delay · swipeIdle: wheel silence that ends a swipe.
- */
-const MOTION = {
-  fast: 100, pop: 160, slide: 260, settle: 340, grace: 350, tip: 650, swipeIdle: 90,
-  ease: { out: 'cubic-bezier(.2, .9, .3, 1)', in: 'cubic-bezier(.4, 0, 1, 1)', pop: 'cubic-bezier(.2, .9, .3, 1.15)', settle: 'cubic-bezier(.25, 1, .35, 1)', spring: 'cubic-bezier(.25, 1.25, .4, 1)' },
-}
+/** JS-only timings in ms (CSS motion tokens live in noite.css): hover-out grace of the peeking sidebar, tooltip delay, wheel silence that ends a swipe, toast lifetime. */
+const TIMING = { grace: 350, tip: 650, swipeIdle: 90, toast: 1800 }
 
 /** Parses '#rrggbb' into [r, g, b]. */
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
@@ -45,9 +38,7 @@ function themeVars(sp) {
   return {
     '--n-bg': tints[0],
     '--n-bg-img': `${sp.grain ? `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 ${sp.grain * .35} 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>`)}"), ` : ''}${tints.length > 1 ? `linear-gradient(135deg, ${tints.join(', ')})` : 'none'}`,
-    '--n-ink': dark ? '255,255,255' : '0,0,0',
     '--n-title': tone(s, dark ? .93 : .09),
-    '--n-active': dark ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.76)',
     '--n-ring': dark ? tone(s * .5, .4) : tone(s * .55, .81),
     '--n-accent': tone(Math.min(s, 85), Math.min(l / 100, dark ? .42 : .56)),
     '--n-tip': tone(s * .45, .09),

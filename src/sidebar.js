@@ -8,12 +8,17 @@ function useStore() {
 }
 
 /** Returns the <webview> showing a tab. */
-const webviewOf = t => t && document.getElementById('webview-container').querySelector(`webview[tab_id="${t.id}"]`)
+const webviewOf = t => document.getElementById('webview-container').querySelector(`webview[tab_id="${t?.id}"]`)
 
-/** Returns a ref whose input is focused with its text selected on mount; when it goes away, focus returns to the page. */
+/** Returns a ref whose input is focused with its text selected on mount; when it goes away, focus returns where it came from (the page when that was nothing in particular). */
 function useSelect() {
   const ref = useRef()
-  useEffect(() => { ref.current.focus(); ref.current.select(); return () => webviewOf(activeTab())?.focus() }, [])
+  useEffect(() => {
+    const prev = document.activeElement
+    ref.current.focus()
+    ref.current.select()
+    return () => (prev === document.body ? webviewOf(activeTab()) : prev)?.focus()
+  }, [])
   return ref
 }
 
@@ -38,7 +43,7 @@ const copy = url => {
   navigator.clipboard.writeText(url)
   setUi({ toast: 'Copied URL to clipboard' })
   clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => setUi({ toast: null }), 1800)
+  toastTimer = setTimeout(() => setUi({ toast: null }), TIMING.toast)
 }
 
 /** Shows a native context menu at the pointer (or under `anchor`); entries are [label, handler, checked?] or '-' separators. */
@@ -92,17 +97,18 @@ const draggable = (key, list, index, intoFolder) => ({
 /** Drop target for an empty list (or the space below a list's rows). */
 const dropZone = (list, index) => ({ onDragOver: e => drag.key != null && (e.preventDefault(), hover(list, index)), onDrop: drop })
 
-/** Animates children of `ref` from their previous positions to their new ones while dragging (FLIP, compositor-only). */
+/** Animates children of `ref` from their previous positions to their new ones while dragging (FLIP, compositor-only; motion from the CSS tokens). */
 function useFlip(ref) {
   const rects = useRef(new Map())
   useLayoutEffect(() => {
     if (drag.key == null) return rects.current.clear()
-    const next = new Map()
+    const next = new Map(), css = getComputedStyle(document.documentElement)
+    const timing = { duration: parseFloat(css.getPropertyValue('--dur-slide')), easing: css.getPropertyValue('--ease-spring') }
     for (const el of ref.current?.querySelectorAll('[data-key]') ?? []) {
       const r = el.getBoundingClientRect(), old = rects.current.get(el.dataset.key)
       next.set(el.dataset.key, r)
       if (old && (old.top !== r.top || old.left !== r.left))
-        el.animate([{ transform: `translate(${old.left - r.left}px, ${old.top - r.top}px)` }, { transform: 'none' }], { duration: MOTION.slide, easing: MOTION.ease.spring })
+        el.animate([{ transform: `translate(${old.left - r.left}px, ${old.top - r.top}px)` }, { transform: 'none' }], timing)
     }
     rects.current = next
   })
@@ -142,7 +148,7 @@ function Sidebar({ floating }) {
     <${Favorites}/>
     <${Pages}/>
     <${Footer}/>
-    ${!floating && html`<div class="n-resize" onPointerDown=${e => track(e, m => { S.width = clamp(m.clientX, 200, 480); document.documentElement.style.setProperty('--n-sw', `${S.width}px`) }, save)}/>`}
+    ${!floating && html`<div class="n-resize" onPointerDown=${e => track(e, m => { S.width = clamp(m.clientX, 200, 480); e.target.parentNode.style.width = `${S.width}px` }, save)}/>`}
   </aside>`
 }
 
@@ -223,28 +229,32 @@ let swipe0 = null, swipeTimer
 function swipe(e) {
   if (!swipe0 && Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return
   e.preventDefault()
-  const g = swipe0 ??= { x: 0, strip: e.currentTarget.firstChild, w: e.currentTarget.clientWidth, i: S.spaces.indexOf(space()), bg: themeVars(space())['--n-bg'], app: document.getElementById('app').style }
+  const g = swipe0 ??= { x: 0, strip: e.currentTarget.firstChild, w: e.currentTarget.clientWidth, i: S.spaces.indexOf(space()), bg: themeVars(space())['--n-bg'], app: document.getElementById('app').style, stack: document.getElementById('webpage-stack').style }
   g.x = clamp(g.x - e.deltaX * (S.spaces[g.i + (g.x > 0 ? -1 : 1)] ? 1 : .3), -g.w, g.w)
   const other = S.spaces[g.i - Math.sign(g.x)]
   g.strip.classList.remove('settle')
   g.strip.style.transform = `translateX(calc(${-100 * g.i}% + ${g.x}px))`
   document.documentElement.classList.add('n-swiping')
-  g.app.setProperty('--n-bg', other ? `color-mix(in srgb, ${(g[other.id] ??= themeVars(other)['--n-bg'])} ${Math.abs(g.x) / g.w * 100}%, ${g.bg})` : g.bg)
+  // Only the two consumers of the frame colour (window background, page-corner masks) are written: no inherited-variable recalc.
+  const bg = other ? `color-mix(in srgb, ${(g[other.id] ??= themeVars(other)['--n-bg'])} ${Math.abs(g.x) / g.w * 100}%, ${g.bg})` : g.bg
+  g.app.backgroundColor = bg
+  g.stack.setProperty('--browserBackgroundColor', bg)
   clearTimeout(swipeTimer)
   swipeTimer = setTimeout(() => {
     swipe0 = null
     g.strip.classList.add('settle')
     document.documentElement.classList.remove('n-swiping')
-    g.app.removeProperty('--n-bg')
+    g.app.removeProperty('background-color')
+    g.stack.removeProperty('--browserBackgroundColor')
     if (Math.abs(g.x) > g.w * .25 && other) return setSpace(other.id)
     g.strip.style.transform = `translateX(${-100 * g.i}%)`
-  }, MOTION.swipeIdle)
+  }, TIMING.swipeIdle)
 }
 
 /** A space's page: pinned tree, divider with Clear, New Tab and today's tabs (blank unless adjacent to the active space). */
 function Page({ sp, near }) {
   const ref = useRef()
-  useFlip(ref)
+  useFlip(sp.id === S.space && ref)
   if (!near) return html`<div class="n-page"/>`
   const rows = today(sp.id), keys = preview('today', rows.map(t => t.id)), pinned = S.pinned[sp.id]
   return html`<div class="n-page" ref=${ref}>
@@ -314,7 +324,7 @@ function ItemRow({ item, list, index }) {
       onClick=${() => openItem(item)} onAuxClick=${e => e.button === 1 && t && close(t)} onDblClick=${rename(item.id)}
       onContextMenu=${e => menu(e, itemMenu(item))} ...${draggable(item.id, list, index)}>
     <span class="n-icon" data-tip=${moved ? 'Back to Pinned URL' : null} onClick=${moved ? e => { e.stopPropagation(); chrome.tabs.update(t.id, { url: item.url }) } : null}>
-      <${Favicon} src=${t?.favIconUrl || favicon(item.url)}/>${moved && html`<span class="n-reset">${Icon.back}</span>`}
+      ${moved && html`<span class="n-reset">${Icon.back}</span>`}<${Favicon} src=${t?.favIconUrl || favicon(item.url)}/>
     </span>
     ${moved && html`<span class="n-slash">/</span>`}
     ${title(item.id, moved ? t.title : item.title, v => { item.title = v; save() })}
